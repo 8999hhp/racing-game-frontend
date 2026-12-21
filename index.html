@@ -134,6 +134,15 @@
               <span id="record-note" class="record-note">还没有完赛记录 · 从第一圈开始书写</span>
             </div>
           </div>
+          <div class="wallet-badge" id="menu-wallet" aria-label="金币资产">
+            <div class="wallet-coin" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffc934" stroke="#ffe89a" stroke-width="1.3" /><circle cx="12" cy="12" r="7.4" fill="none" stroke="#b86b05" stroke-width="1.1" opacity=".7" /><path d="M12 6.2l1.7 3.7 4 .5-3 2.7.9 3.9-3.6-2.1-3.6 2.1.9-3.9-3-2.7 4-.5z" fill="#9a5700" /></svg>
+            </div>
+            <div class="wallet-copy">
+              <span class="label">金币资产 <small>COIN ASSET</small></span>
+              <strong id="wallet-coins">0</strong>
+            </div>
+          </div>
           <div class="selected-car-card">
             <div class="car-chip" id="hero-chip"><span id="hero-number">07</span></div>
             <div class="selected-car-copy">
@@ -191,6 +200,14 @@
           <div class="hud-position">
             <div class="hud-label">名次 <small>POSITION</small></div>
             <div class="pos-readout"><b id="hud-pos">06</b><span>/ <i id="hud-total">06</i></span></div>
+            <div class="hud-wallet" id="hud-wallet" aria-label="金币资产">
+              <span class="hud-coin-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffc934" stroke="#ffe89a" stroke-width="1.4" /><circle cx="12" cy="12" r="7.2" fill="none" stroke="#b86b05" stroke-width="1.2" opacity=".7" /><path d="M12 6.4l1.6 3.5 3.8.5-2.8 2.6.8 3.7-3.4-2-3.4 2 .8-3.7-2.8-2.6 3.8-.5z" fill="#9a5700" /></svg>
+              </span>
+              <span class="hud-wallet-label">金币资产</span>
+              <b id="hud-coins">0</b>
+              <span id="coin-gain" class="coin-gain" aria-hidden="true">+1</span>
+            </div>
           </div>
           <div class="hud-timing glass">
             <div class="timing-cell timing-lap">
@@ -237,6 +254,10 @@
         <div id="drift-indicator" class="drift-indicator">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16c4-1 5-6 8-8s6-1 8 2M17 7l3 3 1-4" /></svg>
           <span><b>DRIFT</b> 滑胎中 · 氮气回充</span>
+        </div>
+        <div id="pickup-toast" class="pickup-toast" role="status" aria-live="polite">
+          <span class="pickup-toast-icon">N₂O</span>
+          <span class="pickup-toast-copy"><b>氮气补给</b><small id="pickup-toast-sub">NITRO +30%</small></span>
         </div>
 
         <div class="hud-bottom">
@@ -378,7 +399,7 @@
             <div class="res-time-card res-time-mini">
               <span class="label">单圈成绩 <small>LAP TIMES</small></span>
               <div id="res-laps" class="res-laps"></div>
-              <span class="res-car-line">座驾 <b id="res-car">STRATOS GT</b></span>
+              <span class="res-car-line">座驾 <b id="res-car">STRATOS GT</b><span id="res-loot" class="res-loot"></span></span>
             </div>
           </div>
 

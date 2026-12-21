@@ -8,6 +8,7 @@ import { createEnvironment } from './environment.js';
 import { createCar } from './car.js';
 import { Effects } from './effects.js';
 import { RaceAudio } from './audio.js';
+import { PickupManager } from './pickups.js';
 
 const FIXED = 1 / 120;
 const SHOWROOM_S = 86;
@@ -49,6 +50,7 @@ export class Game {
     this.lastNow = 0;
     this.lastCountdownNumber = null;
     this.records = this.loadRecords();
+    this.wallet = this.loadWallet();
     this.isPortrait = false;
 
     this.renderer = new THREE.WebGLRenderer({
@@ -69,6 +71,7 @@ export class Game {
     this.track = new Track();
     this.env = createEnvironment(this.scene, this.track, this.renderer);
     this.effects = new Effects(this.scene);
+    this.pickups = new PickupManager(this.scene, this.track);
 
     this.camPos = new THREE.Vector3();
     this.camLook = new THREE.Vector3();
@@ -126,6 +129,27 @@ export class Game {
   }
 
   // -------------------------------------------------------------------------
+  // 金币资产（本地钱包，跨场次持久化）
+  // -------------------------------------------------------------------------
+  loadWallet() {
+    const fallback = { coins: 0, lifetimeCoins: 0 };
+    try {
+      const data = JSON.parse(localStorage.getItem('vesper.wallet.v1') || 'null');
+      if (!data || typeof data !== 'object') return fallback;
+      return {
+        coins: Math.max(0, Math.floor(Number(data.coins) || 0)),
+        lifetimeCoins: Math.max(0, Math.floor(Number(data.lifetimeCoins ?? data.coins) || 0)),
+      };
+    } catch { return fallback; }
+  }
+
+  saveWallet() {
+    try {
+      localStorage.setItem('vesper.wallet.v1', JSON.stringify(this.wallet));
+    } catch { /* 隐私模式忽略，当前会话内仍会累计 */ }
+  }
+
+  // -------------------------------------------------------------------------
   // 车辆与场景
   // -------------------------------------------------------------------------
   buildPlayerCar(index) {
@@ -176,6 +200,7 @@ export class Game {
     for (const g of car.tailGlows) g.opacity = 0.3;
     for (const flame of car.flames) flame.visible = false;
     (this.ais || []).forEach((ai) => { ai.root.visible = false; });
+    this.pickups?.setVisible(false);
     this.focus.set(p.x, 0.3, p.z);
   }
 
@@ -240,6 +265,8 @@ export class Game {
 
   resetRace() {
     this.effects.clear();
+    this.pickups.reset();
+    this.pickups.setVisible(true);
     const L = this.track.length;
     this.raceTime = 0;
     this.accumulator = 0;
@@ -263,6 +290,7 @@ export class Game {
       collisionCooldown: 0, drift: false, handbrake: false, wrongWayTime: 0, braking: false,
       crossings: 0, finished: false, finishTime: null, lapTimes: [], lapStartTime: 0, bestLap: null,
       longAccel: 0, position: 6, driftToastCooldown: 0,
+      coinsThisRace: 0, nitroPickupsThisRace: 0,
     });
     const car = this.playerCar;
     car.root.visible = true;
@@ -428,6 +456,9 @@ export class Game {
         break;
     }
 
+    if (this.state !== 'paused' && this.state !== 'menu') {
+      this.pickups.update(dt, this.visualTime);
+    }
     this.env.update(this.camera, this.focus, this.visualTime);
     this.updateAudio(dt);
     this.renderer.render(this.scene, this.camera);
@@ -533,7 +564,7 @@ export class Game {
     }
     const drifting = Math.abs(vLat) > 2.6 && speedAbs > 8;
     p.drift = handbrake || drifting;
-    if (!p.boosting) {
+    if (!p.boosting && p.nitro < 1) {
       const recharge = 0.026 + (drifting || handbrake ? 0.072 : 0);
       p.nitro = Math.min(1, p.nitro + recharge * dt);
     }
@@ -685,6 +716,30 @@ export class Game {
     const ti = res2.index;
     const dot = p.vx * this.track.tx[ti] + p.vz * this.track.tz[ti];
     if (dot < -2.0) p.wrongWayTime += dt; else p.wrongWayTime = Math.max(0, p.wrongWayTime - dt * 3);
+
+    // —— 赛道拾取物：金币计入资产，氮气罐补充氮气 ——
+    this.collectPickups(p);
+  }
+
+  collectPickups(p) {
+    const events = this.pickups.tryCollect(p);
+    if (events.length === 0) return;
+    for (const ev of events) {
+      if (ev.type === 'coin') {
+        p.coinsThisRace = (p.coinsThisRace || 0) + ev.value;
+        this.wallet.coins += ev.value;
+        this.wallet.lifetimeCoins += ev.value;
+        this.saveWallet();
+        this.effects.emitSparks(ev.x, ev.y, ev.z, p.vx, p.vz, 6, 0.34);
+        this.audio.pickup?.('coin', p.coinsThisRace);
+        this.cb.onPickup?.({ type: 'coin', amount: ev.value, walletCoins: this.wallet.coins, raceCoins: p.coinsThisRace });
+      } else if (ev.type === 'nitro') {
+        p.nitroPickupsThisRace = (p.nitroPickupsThisRace || 0) + 1;
+        this.effects.emitNitroBurst(ev.x, ev.y, ev.z, p.vx, p.vz, 18);
+        this.audio.pickup?.('nitro', p.nitroPickupsThisRace);
+        this.cb.onPickup?.({ type: 'nitro', amount: ev.value, nitro: p.nitro, raceNitro: p.nitroPickupsThisRace });
+      }
+    }
   }
 
   playerCrossLine(direction) {
@@ -693,6 +748,8 @@ export class Game {
     if (direction > 0) {
       p.crossings++;
       const c = p.crossings;
+      // 每进入新的一圈，金币与氮气补给重新出现在赛道上
+      if (c <= TOTAL_LAPS) this.pickups.reset();
       if (c === 1) {
         p.lapStartTime = this.raceTime;
         this.cb.onLapStart?.(1);
@@ -972,6 +1029,7 @@ export class Game {
     this.results = {
       entries, player: playerEntry, newBestLap, newBestRace, prevBestLap: prev.bestLap, prevBestRace: prev.bestRace,
       difficulty: this.difficulty, carName: p.cfg.name, carId: p.cfg.id, trackId: 'costa-rosa',
+      coinsCollected: p.coinsThisRace || 0, nitroCollected: p.nitroPickupsThisRace || 0, walletCoins: this.wallet.coins,
     };
     // 结算镜头只聚焦玩家的完赛座驾：对手已经驶离终点，避免遮挡主角车
     for (const ai of this.ais) ai.root.visible = false;
@@ -1245,6 +1303,9 @@ export class Game {
       gear: this.gear || 1,
       rpm: this.rpm || 0.2,
       nitro: p.nitro ?? 1,
+      coins: this.wallet.coins,
+      raceCoins: p.coinsThisRace || 0,
+      nitroPickups: p.nitroPickupsThisRace || 0,
       boosting: !!p.boosting,
       drifting: !!p.drift,
       position: p.position || 1,

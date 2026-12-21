@@ -136,6 +136,19 @@ export class RaceAudio {
     this.tone(640, 0.06, 'triangle', 0.08, 0, 880);
   }
 
+  /** 拾取反馈：金币是逐级升高的清脆音，氮气补给是上扬的能量音。 */
+  pickup(kind, count = 1) {
+    if (!this.ctx) return;
+    if (kind === 'nitro') {
+      this.tone(520, 0.2, 'triangle', 0.12, 0, 1180);
+      this.tone(1040, 0.24, 'sine', 0.07, 0.045, 1720);
+    } else {
+      const notes = [1174.66, 1318.51, 1567.98, 1760, 2093];
+      const freq = notes[(Math.max(1, count) - 1) % notes.length];
+      this.tone(freq, 0.085, 'triangle', 0.06, 0, freq * 1.04);
+    }
+  }
+
   countdownBeep(final = false) {
     if (final) {
       this.tone(880, 0.48, 'triangle', 0.2);

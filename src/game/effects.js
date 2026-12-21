@@ -178,6 +178,28 @@ export class Effects {
     }
   }
 
+  /** 拾取氮气补给罐时的青蓝色能量碎光。 */
+  emitNitroBurst(x, y, z, vx, vz, count = 16) {
+    const palette = [new THREE.Color('#33f1ff'), new THREE.Color('#9ff8ff'), new THREE.Color('#d7ff3f'), new THREE.Color('#54a8ff')];
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const sp = 1.2 + Math.random() * 4.2;
+      this.sparks.spawn({
+        x, y: y + (Math.random() - 0.5) * 0.4, z,
+        vx: vx * 0.32 + Math.cos(ang) * sp,
+        vy: 0.6 + Math.random() * 2.8,
+        vz: vz * 0.32 + Math.sin(ang) * sp,
+        life: 0.34 + Math.random() * 0.38,
+        size0: 0.11 + Math.random() * 0.11,
+        size1: 0.02,
+        alpha: 0.95,
+        gravity: -2.2,
+        drag: 1.15,
+        color: palette[Math.floor(Math.random() * palette.length)],
+      });
+    }
+  }
+
   update(dt) {
     this.smoke.update(dt);
     this.sparks.update(dt);

@@ -1,5 +1,6 @@
 import './styles.css';
 import './online.css';
+import './pickups.css';
 import { Game, formatTime } from './game/Game.js';
 import { CAR_MODELS, DIFFICULTIES, TOTAL_LAPS, ROAD_HALF } from './game/config.js';
 import { api, ApiError } from './api.js';
@@ -55,6 +56,8 @@ let lbRequestId = 0;
 let profileRecent = null;
 let profileLoading = false;
 let profileRequestId = 0;
+let pickupToastTimer = null;
+let coinPulseTimer = null;
 
 // ---------------------------------------------------------------------------
 // Saved settings
@@ -151,6 +154,9 @@ function onState(state) {
     app.classList.remove('is-boosting');
     wrongWayEl.classList.remove('show');
     driftEl.classList.remove('show');
+    $('#pickup-toast')?.classList.remove('show');
+    $('#coin-gain')?.classList.remove('pop');
+    $('#hud-wallet')?.classList.remove('pop');
     gaugeShown = -1;
     setBannerKicker('RACE CONTROL');
   } else if (state === 'racing') {
@@ -179,6 +185,9 @@ function onState(state) {
     clearBanner();
     clearToast();
     app.classList.remove('is-boosting');
+    $('#pickup-toast')?.classList.remove('show');
+    $('#coin-gain')?.classList.remove('pop');
+    $('#hud-wallet')?.classList.remove('pop');
     hud.classList.add('hidden');
     menu.classList.remove('hidden');
     updateMenuHero();
@@ -235,6 +244,34 @@ function onToast(message) {
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1900);
 }
 
+function onPickup(event) {
+  if (!event) return;
+  if (event.type === 'coin') {
+    const gain = $('#coin-gain');
+    const wallet = $('#hud-wallet');
+    if (!gain || !wallet) return;
+    gain.textContent = `+${event.amount}`;
+    gain.classList.remove('pop');
+    wallet.classList.remove('pop');
+    void gain.offsetWidth;
+    gain.classList.add('pop');
+    wallet.classList.add('pop');
+    clearTimeout(coinPulseTimer);
+    coinPulseTimer = setTimeout(() => { gain.classList.remove('pop'); wallet.classList.remove('pop'); }, 620);
+  } else if (event.type === 'nitro') {
+    const toast = $('#pickup-toast');
+    if (!toast) return;
+    const gained = Math.round((event.amount || 0) * 100);
+    const current = Math.round((event.nitro || 0) * 100);
+    $('#pickup-toast-sub').textContent = `NITRO +${gained}% · 当前 ${current}%`;
+    toast.classList.remove('show');
+    void toast.offsetWidth;
+    toast.classList.add('show');
+    clearTimeout(pickupToastTimer);
+    pickupToastTimer = setTimeout(() => toast.classList.remove('show'), 1450);
+  }
+}
+
 function onImpact(intensity) {
   impactFx.classList.remove('hit');
   void impactFx.offsetWidth;
@@ -282,6 +319,10 @@ function renderResults(res) {
   $('#res-new-lap').classList.toggle('hidden', !res.newBestLap);
   $('#res-new-race').classList.toggle('hidden', !res.newBestRace);
   $('#res-car').textContent = res.carName;
+  const lootParts = [];
+  if (res.coinsCollected > 0) lootParts.push(`金币 +${res.coinsCollected}`);
+  if (res.nitroCollected > 0) lootParts.push(`氮气补给 ×${res.nitroCollected}`);
+  $('#res-loot').textContent = lootParts.length ? ` · ${lootParts.join(' · ')}` : '';
 
   // 单圈成绩
   const best = res.player.bestLap;
@@ -724,6 +765,7 @@ function updateMenuHero() {
   $('#record-note').textContent = rec.races > 0
     ? `已完赛 ${rec.races} 场 · 夺冠 ${rec.wins} 次 · 继续刷新你的暮光纪录`
     : '还没有完赛记录 · 从第一圈开始书写';
+  $('#wallet-coins').textContent = Number(game.wallet?.coins || 0).toLocaleString('en-US');
   $('#hero-number').textContent = spec.number;
   $('#hero-car-name').textContent = spec.name;
   $('#hero-car-sub').textContent = `${spec.paintName} · ${spec.klass}`;
@@ -883,21 +925,24 @@ function updateHud(g) {
   const speedText = String(Math.max(0, Math.min(999, st.speedKmh))).padStart(3, '0');
   setText($('#hud-speed'), speedText);
   setText($('#hud-gear'), String(st.gear));
+  setText($('#hud-coins'), Number(st.coins || 0).toLocaleString('en-US'));
   const pct = Math.round(Math.max(0, Math.min(1, st.speedRatio)) * 1000) / 10;
   if (pct !== gaugeShown) {
     gaugeShown = pct;
     gaugeProgress.setAttribute('stroke-dasharray', `${pct} 100`);
   }
-  const nitro = Math.max(0, Math.min(1, st.nitro));
-  const np = Math.round(nitro * 100);
+  const nitroRaw = Math.max(0, Number(st.nitro) || 0);
+  const nitro = Math.min(1, nitroRaw);
+  const np = Math.round(nitroRaw * 100);
   setText(boostPct, `${np}%`);
   boostFill.style.width = `${(nitro * 100).toFixed(1)}%`;
   const boosting = st.boosting && g.state === 'racing';
   app.classList.toggle('is-boosting', boosting);
   boostMeter.classList.toggle('is-boosting', boosting);
   boostMeter.classList.toggle('is-depleted', nitro < 0.04);
+  boostMeter.classList.toggle('is-overcharged', nitroRaw > 1.001);
   wrongWayEl.classList.toggle('show', g.state === 'racing' && st.wrongWay);
-  driftEl.classList.toggle('show', g.state === 'racing' && st.drifting && nitro < 0.999);
+  driftEl.classList.toggle('show', g.state === 'racing' && st.drifting && nitroRaw < 1.299);
   speedo.classList.toggle('is-fast', st.speedKmh > 180);
 }
 
@@ -1158,7 +1203,7 @@ function boot() {
     app.classList.add('is-touch');
   }
   try {
-    game = new Game(canvas, { onState, onCountdown, onFinish, onLapComplete, onToast, onImpact, onFrame });
+    game = new Game(canvas, { onState, onCountdown, onFinish, onLapComplete, onToast, onImpact, onPickup, onFrame });
   } catch (err) {
     console.error(err);
     showFatal('无法初始化 3D 渲染。请确认浏览器已开启硬件加速并支持 WebGL 2，然后刷新页面重试。');
