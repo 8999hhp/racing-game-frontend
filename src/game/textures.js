@@ -1,0 +1,373 @@
+import * as THREE from 'three';
+
+/** 生成一张 CanvasTexture 并统一设置色彩空间。 */
+export function makeCanvasTexture(width, height, draw, srgb = true) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  draw(ctx, width, height);
+  const tex = new THREE.CanvasTexture(canvas);
+  if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** 细颗粒沥青贴图：作为颜色贴图叠加在粗糙的 Standard 材质上。 */
+export function createAsphaltTexture() {
+  const size = 256;
+  const tex = makeCanvasTexture(size, size, (ctx) => {
+    const img = ctx.createImageData(size, size);
+    let seed = 1337;
+    const rnd = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < size * size; i++) {
+      const g = rnd();
+      const g2 = rnd();
+      // 深蓝灰骨料，夹少量偏暖的亮颗粒
+      let base = 39 + g * 15 + (g2 > 0.965 ? 34 : 0);
+      const warm = g2 > 0.9 ? 4 : 0;
+      img.data[i * 4] = base + warm;
+      img.data[i * 4 + 1] = base + warm * 0.4;
+      img.data[i * 4 + 2] = base + 7 + (g2 > 0.8 ? 4 : 0);
+      img.data[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    // 轻微的大尺度斑驳
+    for (let k = 0; k < 26; k++) {
+      const x = rnd() * size, y = rnd() * size, r = 12 + rnd() * 38;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, rnd() > 0.5 ? 'rgba(85,78,95,0.10)' : 'rgba(10,10,18,0.15)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  });
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/** 用于尾灯、进气口等处的柔和辉光 Sprite。 */
+export function createGlowTexture() {
+  return makeCanvasTexture(128, 128, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.16, 'rgba(255,255,255,0.85)');
+    g.addColorStop(0.42, 'rgba(255,255,255,0.24)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }, false);
+}
+
+/** 烟雾粒子：柔和的圆形衰减。 */
+export function createSmokeTexture() {
+  return makeCanvasTexture(128, 128, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0, 'rgba(255,255,255,0.75)');
+    g.addColorStop(0.45, 'rgba(255,255,255,0.3)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }, false);
+}
+
+/**
+ * 环境反射用的黄昏全景图。PMREM 会把它模糊成柔和的环境照明，
+ * 让清漆车漆上有暖色晚霞和冷色天光的漂亮高光。
+ */
+export function createEnvironmentTexture() {
+  const W = 1024, H = 512;
+  const tex = makeCanvasTexture(W, H, (ctx) => {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0.0, '#050516');
+    sky.addColorStop(0.2, '#111034');
+    sky.addColorStop(0.36, '#32216a');
+    sky.addColorStop(0.44, '#843b82');
+    sky.addColorStop(0.488, '#ff8269');
+    sky.addColorStop(0.5, '#ffc08c');
+    sky.addColorStop(0.512, '#e36d84');
+    sky.addColorStop(0.56, '#74366f');
+    sky.addColorStop(0.68, '#271638');
+    sky.addColorStop(1.0, '#080611');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // 落日热点：与着色器中的太阳方位保持一致
+    ctx.globalCompositeOperation = 'lighter';
+    let g = ctx.createRadialGradient(303, 229, 0, 303, 229, 270);
+    g.addColorStop(0, 'rgba(255,159,92,0.68)');
+    g.addColorStop(0.35, 'rgba(255,116,86,0.3)');
+    g.addColorStop(1, 'rgba(255,80,80,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    g = ctx.createRadialGradient(303, 229, 0, 303, 229, 80);
+    g.addColorStop(0, 'rgba(255,250,224,1)');
+    g.addColorStop(0.24, 'rgba(255,220,160,0.95)');
+    g.addColorStop(0.55, 'rgba(255,170,100,0.45)');
+    g.addColorStop(1, 'rgba(255,140,90,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // 地平线拉长的光带，给车身侧面一条漂亮轮廓光
+    ctx.save();
+    ctx.translate(303, 246);
+    ctx.scale(4.8, 0.34);
+    g = ctx.createRadialGradient(0, 0, 0, 0, 0, 140);
+    g.addColorStop(0, 'rgba(255,184,126,0.62)');
+    g.addColorStop(0.4, 'rgba(255,108,110,0.24)');
+    g.addColorStop(1, 'rgba(255,90,120,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 140, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 冷色天光补光区
+    g = ctx.createRadialGradient(760, 112, 0, 760, 112, 250);
+    g.addColorStop(0, 'rgba(96,138,255,0.40)');
+    g.addColorStop(0.5, 'rgba(106,86,255,0.17)');
+    g.addColorStop(1, 'rgba(80,70,200,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    g = ctx.createRadialGradient(70, 140, 0, 70, 140, 200);
+    g.addColorStop(0, 'rgba(255,96,164,0.3)');
+    g.addColorStop(1, 'rgba(255,96,164,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.globalCompositeOperation = 'source-over';
+    // 暗色地面
+    const ground = ctx.createLinearGradient(0, H * 0.61, 0, H);
+    ground.addColorStop(0, 'rgba(20,12,30,0)');
+    ground.addColorStop(0.35, 'rgba(18,11,28,0.82)');
+    ground.addColorStop(1, 'rgba(5,4,12,0.98)');
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, H * 0.55, W, H * 0.5);
+  }, true);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  return tex;
+}
+
+const BOARDS = [
+  {
+    brand: 'VESPER', sub: 'RACING DIVISION', bg: '#d7ff3f', fg: '#0b0d14', accent: '#ff5b36',
+    draw(ctx, w, h) {
+      ctx.fillStyle = this.bg; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#0b0d14';
+      ctx.beginPath(); ctx.moveTo(w * 0.86, 0); ctx.lineTo(w, 0); ctx.lineTo(w, h); ctx.lineTo(w * 0.92, h); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = this.accent;
+      ctx.beginPath(); ctx.moveTo(w * 0.86, 0); ctx.lineTo(w * 0.9, 0); ctx.lineTo(w * 0.96, h); ctx.lineTo(w * 0.92, h); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = this.fg;
+      ctx.font = 'italic 900 146px "Arial Black", "Arial Bold", Arial, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(this.brand, 44, h * 0.5 + 6);
+      ctx.font = '700 30px Bahnschrift, "Arial Narrow", Arial, sans-serif';
+      ctx.fillText(this.sub, 50, h - 30);
+    },
+  },
+  {
+    brand: 'SOLARIS', sub: 'RACE FUEL', bg: '#ff5b2e', fg: '#fff5e4', accent: '#ffd447',
+    draw(ctx, w, h) {
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#ff6b2e'); g.addColorStop(1, '#e9343f');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = this.accent;
+      ctx.beginPath(); ctx.arc(112, h / 2, 62, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff5b2e';
+      ctx.beginPath(); ctx.arc(132, h / 2 - 8, 52, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = this.fg;
+      ctx.font = 'italic 900 136px "Arial Black", Arial, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(this.brand, 220, h * 0.5 - 8);
+      ctx.font = '700 29px Bahnschrift, "Arial Narrow", Arial, sans-serif';
+      ctx.fillText(this.sub, 228, h - 28);
+      for (let i = 0; i < 3; i++) {
+        ctx.save(); ctx.translate(w - 140 + i * 36, h / 2); ctx.rotate(-0.35);
+        ctx.fillStyle = 'rgba(255,245,228,0.85)'; ctx.fillRect(-6, -70, 10, 140); ctx.restore();
+      }
+    },
+  },
+  {
+    brand: 'NITRO+', sub: 'OVERDRIVE ENERGY', bg: '#081426', fg: '#33f1ff', accent: '#ff4fa3',
+    draw(ctx, w, h) {
+      const g = ctx.createLinearGradient(0, 0, w, 0);
+      g.addColorStop(0, '#07101f'); g.addColorStop(1, '#102845');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#33f1ff'; ctx.lineWidth = 6; ctx.strokeRect(10, 10, w - 20, h - 20);
+      ctx.save(); ctx.transform(1, 0, -0.22, 1, 70, 0);
+      ctx.fillStyle = this.fg;
+      ctx.font = 'italic 900 144px "Arial Black", Arial, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = '#33f1ff'; ctx.shadowBlur = 24;
+      ctx.fillText(this.brand, 50, h * 0.5);
+      ctx.restore();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = this.accent;
+      ctx.font = '700 34px Bahnschrift, Arial, sans-serif';
+      ctx.fillText(this.sub, w - 360, h * 0.72);
+      ctx.fillStyle = '#33f1ff';
+      ctx.beginPath(); ctx.arc(w - 62, h / 2, 17, 0, Math.PI * 2); ctx.fill();
+    },
+  },
+  {
+    brand: 'APEX', sub: 'TYRES · GRIP THE DUSK', bg: '#f4ead8', fg: '#121018', accent: '#ee3b36',
+    draw(ctx, w, h) {
+      ctx.fillStyle = this.bg; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = this.accent;
+      const stripes = 4;
+      for (let i = 0; i < stripes; i++) {
+        ctx.beginPath();
+        ctx.moveTo(w - 250 + i * 58, 0); ctx.lineTo(w - 218 + i * 58, 0); ctx.lineTo(w - 288 + i * 58, h); ctx.lineTo(w - 320 + i * 58, h); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = this.fg;
+      ctx.font = 'italic 900 154px "Arial Black", Arial, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(this.brand, 52, h * 0.46);
+      ctx.font = '700 34px Bahnschrift, "Arial Narrow", Arial, sans-serif';
+      ctx.fillText(this.sub, 60, h - 26);
+    },
+  },
+  {
+    brand: 'DUSK FM', sub: '98.7 · SOUNDTRACK OF THE COAST', bg: '#1a0d36', fg: '#ff8ec7', accent: '#ffd447',
+    draw(ctx, w, h) {
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#190c32'); g.addColorStop(1, '#371454');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#ff8ec7';
+      ctx.font = 'italic 900 140px "Arial Black", Arial, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = '#ff4fa3'; ctx.shadowBlur = 26;
+      ctx.fillText(this.brand, 52, h * 0.47);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = this.accent;
+      ctx.font = '700 34px Bahnschrift, Arial, sans-serif';
+      ctx.fillText(this.sub, 58, h - 28);
+      // 声波条
+      ctx.fillStyle = '#ff8ec7';
+      const bars = [24, 58, 88, 42, 102, 66, 30, 76, 50, 92, 36];
+      bars.forEach((bh, i) => {
+        const x = w - 400 + i * 30;
+        ctx.globalAlpha = 0.85;
+        ctx.fillRect(x, h / 2 - bh / 2, 15, bh);
+      });
+      ctx.globalAlpha = 1;
+    },
+  },
+  {
+    brand: 'TIDE', sub: 'COASTAL ENERGY · EST. 2026', bg: '#06232b', fg: '#5cf4db', accent: '#f5f0df',
+    draw(ctx, w, h) {
+      const g = ctx.createLinearGradient(0, 0, w, 0);
+      g.addColorStop(0, '#05212b'); g.addColorStop(1, '#0d3e4a');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(92,244,219,0.35)'; ctx.lineWidth = 4;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 24) {
+          const y = h * 0.74 + i * 22 + Math.sin(x * 0.012 + i * 1.2) * 14;
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.fillStyle = this.fg;
+      ctx.font = 'italic 900 150px "Arial Black", Arial, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(this.brand, 54, h * 0.42);
+      ctx.fillStyle = this.accent;
+      ctx.font = '700 31px Bahnschrift, Arial, sans-serif';
+      ctx.fillText(this.sub, 60, h - 24);
+      ctx.fillStyle = '#5cf4db';
+      ctx.beginPath(); ctx.arc(w - 118, h / 2, 54, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0a3140';
+      ctx.beginPath(); ctx.arc(w - 118, h / 2, 34, 0, Math.PI * 2); ctx.fill();
+    },
+  },
+];
+
+/** 赛道两侧的发光赞助商广告牌。 */
+export function createBoardTexture(index) {
+  const def = BOARDS[index % BOARDS.length];
+  return makeCanvasTexture(1024, 192, (ctx, w, h) => def.draw.call(def, ctx, w, h));
+}
+
+export const BOARD_COUNT = BOARDS.length;
+
+/** 起跑龙门架上的 LED 横幅。 */
+export function createBannerTexture() {
+  return makeCanvasTexture(2048, 256, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#0a0c17'); g.addColorStop(0.55, '#121528'); g.addColorStop(1, '#1a122b');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+
+    // 边缘灯带
+    ctx.fillStyle = '#d7ff3f'; ctx.fillRect(0, 0, w, 7); ctx.fillRect(0, h - 7, w, 7);
+    ctx.fillStyle = 'rgba(255,107,74,0.9)'; ctx.fillRect(0, 7, w, 3);
+
+    // 斜切装饰
+    ctx.fillStyle = '#d7ff3f';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(190, 0); ctx.lineTo(130, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#0a0c17';
+    ctx.font = 'italic 900 168px "Arial Black", Arial, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('V', 48, h * 0.52 + 6);
+
+    ctx.fillStyle = '#f6f1e7';
+    ctx.font = 'italic 900 154px "Arial Black", Arial, sans-serif';
+    ctx.fillText('VESPER', 208, h * 0.53);
+
+    ctx.fillStyle = '#ff6b4a';
+    ctx.beginPath(); ctx.moveTo(846, 64); ctx.lineTo(884, 64); ctx.lineTo(832, 192); ctx.lineTo(794, 192); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d7ff3f';
+    ctx.beginPath(); ctx.moveTo(884, 64); ctx.lineTo(908, 64); ctx.lineTo(856, 192); ctx.lineTo(832, 192); ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = '#f6f1e7';
+    ctx.font = '700 74px Bahnschrift, "Arial Narrow", Arial, sans-serif';
+    ctx.fillText('COSTA ROSA', 962, h * 0.42);
+    ctx.fillStyle = '#d7ff3f';
+    ctx.font = '700 38px Bahnschrift, "Arial Narrow", Arial, sans-serif';
+    ctx.fillText('C I R C U I T   ·   E S T .   2 0 2 6', 966, h * 0.69);
+
+    // 右侧计时灯条 + 方格
+    ctx.fillStyle = '#1d2136'; ctx.fillRect(1740, 72, 220, 112);
+    ctx.fillStyle = '#ff6b4a';
+    ctx.font = 'italic 900 86px "Arial Black", Arial, sans-serif';
+    ctx.fillText('03', 1770, h * 0.51);
+    ctx.fillStyle = '#d7ff3f';
+    ctx.font = '700 34px Bahnschrift, Arial, sans-serif';
+    ctx.fillText('LAPS', 1872, h * 0.63);
+  }, true);
+}
+
+/** 车门上的赛车号码圆贴。 */
+export function createNumberTexture(number, accent = '#d7ff3f') {
+  return makeCanvasTexture(256, 256, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.beginPath(); ctx.arc(128, 128, 112, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(8,10,18,0.94)'; ctx.fill();
+    ctx.lineWidth = 12; ctx.strokeStyle = accent; ctx.stroke();
+    ctx.beginPath(); ctx.arc(128, 128, 94, 0, Math.PI * 2);
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.38)'; ctx.stroke();
+    ctx.fillStyle = '#f8f4ea';
+    ctx.font = 'italic 900 128px "Arial Black", Arial, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(number), 128, 138);
+  }, true);
+}
+
+/** 路面上大型的起跑线/发车格号码漆面。 */
+export function createTrackDecalTexture(text, color = '#d7ff3f') {
+  return makeCanvasTexture(512, 128, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = color;
+    ctx.font = 'italic 900 88px "Arial Black", Arial, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, h / 2 + 6);
+  }, true);
+}

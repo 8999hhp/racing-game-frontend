@@ -1,0 +1,185 @@
+import * as THREE from 'three';
+import { createGlowTexture } from './textures.js';
+
+/** 通用 GPU 点精灵粒子池：烟雾使用普通混合，火花使用加法混合。 */
+class ParticlePool {
+  constructor(scene, max, blending) {
+    this.max = max;
+    this.particles = [];
+    this.positions = new Float32Array(max * 3);
+    this.colors = new Float32Array(max * 3);
+    this.sizes = new Float32Array(max);
+    this.alphas = new Float32Array(max);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(this.colors, 3));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(this.sizes, 1));
+    geo.setAttribute('aAlpha', new THREE.BufferAttribute(this.alphas, 1));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 4000);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uMap: { value: createGlowTexture() } },
+      vertexShader: /* glsl */`
+        attribute vec3 aColor;
+        attribute float aSize;
+        attribute float aAlpha;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          vColor = aColor;
+          vAlpha = aAlpha;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = aSize * (520.0 / max(0.5, -mv.z));
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */`
+        uniform sampler2D uMap;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          float a = texture2D(uMap, gl_PointCoord).a * vAlpha;
+          if (a < 0.004) discard;
+          gl_FragColor = vec4(vColor, a);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending,
+      toneMapped: true,
+    });
+    this.points = new THREE.Points(geo, mat);
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 5;
+    scene.add(this.points);
+  }
+
+  spawn(p) {
+    if (this.particles.length >= this.max) this.particles.shift();
+    this.particles.push({
+      x: p.x, y: p.y, z: p.z,
+      vx: p.vx || 0, vy: p.vy || 0, vz: p.vz || 0,
+      life: p.life, age: 0,
+      size0: p.size0, size1: p.size1 ?? p.size0,
+      alpha: p.alpha ?? 1,
+      gravity: p.gravity ?? 0,
+      drag: p.drag ?? 0,
+      color: p.color,
+    });
+  }
+
+  update(dt) {
+    const ps = this.particles;
+    for (let i = ps.length - 1; i >= 0; i--) {
+      const p = ps[i];
+      p.age += dt;
+      if (p.age >= p.life) { ps.splice(i, 1); continue; }
+      p.vy += p.gravity * dt;
+      const d = Math.exp(-p.drag * dt);
+      p.vx *= d; p.vy *= d; p.vz *= d;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    }
+    const n = ps.length;
+    for (let i = 0; i < n; i++) {
+      const p = ps[i];
+      const t = p.age / p.life;
+      const fadeIn = Math.min(1, p.age / 0.07);
+      const fade = fadeIn * Math.pow(1 - t, 1.35);
+      this.positions[i * 3] = p.x;
+      this.positions[i * 3 + 1] = p.y;
+      this.positions[i * 3 + 2] = p.z;
+      this.colors[i * 3] = p.color.r;
+      this.colors[i * 3 + 1] = p.color.g;
+      this.colors[i * 3 + 2] = p.color.b;
+      this.sizes[i] = p.size0 + (p.size1 - p.size0) * Math.sqrt(t);
+      this.alphas[i] = p.alpha * fade;
+    }
+    for (let i = n; i < this.max; i++) this.alphas[i] = 0;
+    const g = this.points.geometry;
+    g.attributes.position.needsUpdate = true;
+    g.attributes.aColor.needsUpdate = true;
+    g.attributes.aSize.needsUpdate = true;
+    g.attributes.aAlpha.needsUpdate = true;
+  }
+
+  clear() {
+    this.particles.length = 0;
+    this.alphas.fill(0);
+    this.points.geometry.attributes.aAlpha.needsUpdate = true;
+  }
+}
+
+export class Effects {
+  constructor(scene) {
+    this.smoke = new ParticlePool(scene, 220, THREE.NormalBlending);
+    this.sparks = new ParticlePool(scene, 180, THREE.AdditiveBlending);
+    this.smokeColors = [
+      new THREE.Color('#f2c8b2'), new THREE.Color('#d9a5a8'), new THREE.Color('#ffe0cc'), new THREE.Color('#b994a8'),
+    ];
+    this.dustColors = [new THREE.Color('#e6a377'), new THREE.Color('#c98469'), new THREE.Color('#f2bf94')];
+    this.sparkColors = [new THREE.Color('#ffb13b'), new THREE.Color('#ffe08a'), new THREE.Color('#ff7a2e'), new THREE.Color('#fff4c8')];
+    this.smokeAccumulator = 0;
+  }
+
+  clear() {
+    this.smoke.clear();
+    this.sparks.clear();
+    this.smokeAccumulator = 0;
+  }
+
+  /** 后轮漂移/空转产生的轮胎烟。 */
+  emitTireSmoke(x, y, z, vx, vz, intensity = 1) {
+    const c = this.smokeColors[Math.floor(Math.random() * this.smokeColors.length)];
+    this.smoke.spawn({
+      x: x + (Math.random() - 0.5) * 0.3, y: y + Math.random() * 0.12, z: z + (Math.random() - 0.5) * 0.3,
+      vx: vx * 0.16 + (Math.random() - 0.5) * 1.5,
+      vy: 0.55 + Math.random() * 1.05 * intensity,
+      vz: vz * 0.16 + (Math.random() - 0.5) * 1.5,
+      life: 0.55 + Math.random() * 0.55,
+      size0: 0.42 + Math.random() * 0.32,
+      size1: 2.2 + Math.random() * 1.6,
+      alpha: 0.34 + Math.random() * 0.16,
+      drag: 1.25,
+      gravity: 0.35,
+      color: c,
+    });
+  }
+
+  emitDust(x, y, z, vx, vz) {
+    const c = this.dustColors[Math.floor(Math.random() * this.dustColors.length)];
+    this.smoke.spawn({
+      x: x + (Math.random() - 0.5) * 0.5, y: y + Math.random() * 0.1, z: z + (Math.random() - 0.5) * 0.5,
+      vx: vx * 0.25 + (Math.random() - 0.5) * 2.2, vy: 0.6 + Math.random() * 1.2,
+      vz: vz * 0.25 + (Math.random() - 0.5) * 2.2,
+      life: 0.6 + Math.random() * 0.6, size0: 0.35, size1: 2.2, alpha: 0.28, drag: 1.1, gravity: 0.25, color: c,
+    });
+  }
+
+  /** 护栏/车身碰撞时迸出的高温火花。 */
+  emitSparks(x, y, z, vx, vz, count = 14, strength = 1) {
+    for (let i = 0; i < count; i++) {
+      const c = this.sparkColors[Math.floor(Math.random() * this.sparkColors.length)];
+      const ang = Math.random() * Math.PI * 2;
+      const sp = (1.8 + Math.random() * 6.5) * strength;
+      this.sparks.spawn({
+        x, y: y + Math.random() * 0.35, z,
+        vx: vx * 0.3 + Math.cos(ang) * sp,
+        vy: 0.8 + Math.random() * 3.6 * strength,
+        vz: vz * 0.3 + Math.sin(ang) * sp,
+        life: 0.28 + Math.random() * 0.48,
+        size0: 0.085 + Math.random() * 0.1,
+        size1: 0.015,
+        alpha: 1,
+        gravity: -11,
+        drag: 0.7,
+        color: c,
+      });
+    }
+  }
+
+  update(dt) {
+    this.smoke.update(dt);
+    this.sparks.update(dt);
+  }
+}

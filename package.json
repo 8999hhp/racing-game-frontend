@@ -1,0 +1,24 @@
+{
+  "name": "vesper-racing-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "description": "VESPER · 暮星极速 — 一款运行在浏览器中的 3D 暮光海岸赛车游戏",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "vite": "6.4.6"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild"]
+  }
+}
