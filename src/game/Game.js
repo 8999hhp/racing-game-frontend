@@ -149,6 +149,15 @@ export class Game {
     } catch { /* 隐私模式忽略，当前会话内仍会累计 */ }
   }
 
+  /** 用服务端账号数据覆盖本地钱包缓存（登录、同步或冲线结算后调用）。 */
+  setWallet(coins, totalCollected = coins) {
+    const safeCoins = Math.max(0, Math.floor(Number(coins) || 0));
+    const safeTotal = Math.max(safeCoins, Math.floor(Number(totalCollected) || safeCoins));
+    this.wallet.coins = safeCoins;
+    this.wallet.lifetimeCoins = safeTotal;
+    this.saveWallet();
+  }
+
   // -------------------------------------------------------------------------
   // 车辆与场景
   // -------------------------------------------------------------------------

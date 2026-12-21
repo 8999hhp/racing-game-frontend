@@ -488,6 +488,46 @@
           <div class="kicker"><i></i> DRIVER PROFILE <span>·</span> 车手档案</div>
           <h2 id="profile-title">暮光车手<span>。</span></h2>
           <p id="profile-status-line" class="modal-lead">正在同步你的在线档案…</p>
+          <div id="account-panel" class="account-panel is-guest">
+            <div id="account-guest-bar" class="account-guest-bar">
+              <div class="account-prompt">
+                <span class="account-prompt-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4.5 20c.8-4 3.7-6.2 7.5-6.2s6.7 2.2 7.5 6.2" /></svg>
+                </span>
+                <div><b>游客身份 · 数据仅绑定当前浏览器</b><small>注册正式账号后，金币资产、战绩、个人最佳与全部设置会保存到云端，换设备登录即可恢复。</small></div>
+              </div>
+              <div class="account-guest-actions">
+                <button id="btn-show-login" class="account-entry-btn" type="button">登录账号</button>
+                <button id="btn-show-register" class="account-entry-btn is-primary" type="button">注册 / 升级账号</button>
+              </div>
+            </div>
+            <div id="account-guest-forms" class="account-forms hidden">
+              <div class="account-form-tabs" role="tablist" aria-label="账号操作">
+                <button type="button" data-auth-tab="login" class="active">登录已有账号</button>
+                <button type="button" data-auth-tab="register">注册 / 升级正式账号</button>
+              </div>
+              <form id="login-form" class="account-form" autocomplete="on" novalidate>
+                <label class="account-field"><span>用户名 <small>USERNAME</small></span><input id="login-username" type="text" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="3–20 位字母、数字或下划线" /></label>
+                <label class="account-field"><span>密码 <small>PASSWORD</small></span><input id="login-password" type="password" maxlength="72" autocomplete="current-password" placeholder="输入账号密码" /></label>
+                <button id="btn-login-submit" class="btn btn-primary account-submit" type="submit"><span class="btn-copy"><b>登录并同步存档</b><small>SIGN IN</small></span><span class="btn-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></button>
+              </form>
+              <form id="register-form" class="account-form hidden" autocomplete="on" novalidate>
+                <p class="account-form-note">当前游客的金币、完赛战绩、个人最佳与偏好将直接升级并保留到新账号，无需从头开始。</p>
+                <label class="account-field"><span>用户名 <small>USERNAME · 3–20 位小写字母/数字/下划线</small></span><input id="register-username" type="text" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="例如 dusk_racer" /></label>
+                <label class="account-field"><span>设置密码 <small>PASSWORD · 8–72 位</small></span><input id="register-password" type="password" maxlength="72" autocomplete="new-password" placeholder="至少 8 位，建议混合字母与数字" /></label>
+                <label class="account-field"><span>确认密码 <small>CONFIRM</small></span><input id="register-confirm" type="password" maxlength="72" autocomplete="new-password" placeholder="再次输入密码" /></label>
+                <button id="btn-register-submit" class="btn btn-primary account-submit" type="submit"><span class="btn-copy"><b>创建正式账号</b><small>CREATE ACCOUNT</small></span><span class="btn-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></button>
+              </form>
+              <p id="auth-msg" class="auth-msg" role="status"></p>
+            </div>
+            <div id="account-bound" class="account-bound hidden">
+              <div class="account-bound-info">
+                <span class="account-bound-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.2c0 4.6-3 8-7.5 9.8-4.5-1.8-7.5-5.2-7.5-9.8V6L12 3z" /><path d="M8.6 12l2.3 2.3 4.6-4.8" /></svg></span>
+                <div><b>正式账号 <em id="account-username">@driver</em></b><small>云端存档已开启 · 金币资产、完赛战绩、个人最佳、最近比赛与偏好设置均保存在 MySQL</small></div>
+              </div>
+              <button id="btn-logout" class="account-logout" type="button">退出登录</button>
+            </div>
+          </div>
           <div class="profile-top">
             <div id="profile-avatar" class="profile-avatar" aria-hidden="true">暮</div>
             <div class="profile-identity">
@@ -502,6 +542,7 @@
           <div class="profile-stats">
             <div class="profile-stat"><span>在线完赛 <small>RACES</small></span><strong id="profile-races">0</strong></div>
             <div class="profile-stat"><span>分站冠军 <small>WINS</small></span><strong id="profile-wins">0</strong></div>
+            <div class="profile-stat gold"><span>金币资产 <small>COINS</small></span><strong id="profile-coins">0</strong></div>
             <div class="profile-stat"><span>最佳完赛 <small>BEST RACE</small></span><strong id="profile-best-race">--:--.---</strong></div>
             <div class="profile-stat accent"><span>最快圈速 <small>BEST LAP</small></span><strong id="profile-best-lap">--:--.---</strong></div>
           </div>

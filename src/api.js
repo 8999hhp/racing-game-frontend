@@ -185,6 +185,44 @@ export class VesperApi {
     return data.player;
   }
 
+  /** 登录已有正式账号：服务器返回的档案、金币、战绩与偏好将覆盖当前游客会话。 */
+  async login(username, password) {
+    const data = await this.rawRequest('/auth/login', { method: 'POST', body: { username, password } });
+    this.setSession(data);
+    return data.player;
+  }
+
+  /**
+   * 注册正式账号。当前是游客时走 upgrade：保留同一车手 ID 的金币、战绩、个人最佳；
+   * 若没有游客身份则创建全新正式账号。
+   */
+  async register({ username, password, nickname }) {
+    if (this.token && this.player?.kind === 'guest') {
+      const data = await this.authorized('/auth/upgrade', { method: 'POST', body: { username, password, ...(nickname ? { nickname } : {}) } });
+      this.setSession(data);
+      return data.player;
+    }
+    const data = await this.rawRequest('/auth/register', { method: 'POST', body: { username, password, ...(nickname ? { nickname } : {}) } });
+    this.setSession(data);
+    return data.player;
+  }
+
+  /** 退出正式账号并在本机开启一个全新的游客会话。 */
+  async logout() {
+    if (this.token) {
+      try { await this.rawRequest('/auth/logout', { method: 'POST', token: this.token }); } catch { /* 即使令牌已过期也清理本地会话 */ }
+    }
+    this.clearSession();
+    await this.ensureSession(true);
+    return this.player;
+  }
+
+  async updatePreferences(patch) {
+    const data = await this.authorized('/me/preferences', { method: 'PATCH', body: patch });
+    this.updatePlayer(data.player);
+    return data.player;
+  }
+
   async recentRaces(limit = 6) {
     const data = await this.authorized(`/races/recent?limit=${encodeURIComponent(limit)}`);
     return data.races || [];

@@ -1,6 +1,7 @@
 import './styles.css';
 import './online.css';
 import './pickups.css';
+import './account.css';
 import { Game, formatTime } from './game/Game.js';
 import { CAR_MODELS, DIFFICULTIES, TOTAL_LAPS, ROAD_HALF } from './game/config.js';
 import { api, ApiError } from './api.js';
@@ -58,6 +59,7 @@ let profileLoading = false;
 let profileRequestId = 0;
 let pickupToastTimer = null;
 let coinPulseTimer = null;
+let authBusy = false;
 
 // ---------------------------------------------------------------------------
 // Saved settings
@@ -190,6 +192,7 @@ function onState(state) {
     $('#hud-wallet')?.classList.remove('pop');
     hud.classList.add('hidden');
     menu.classList.remove('hidden');
+    syncWalletFromServer();
     updateMenuHero();
     syncSoundUI();
   }
@@ -397,9 +400,54 @@ function updateDriverChip() {
 }
 
 function initOnlineSession() {
-  api.statusListener = () => { updateDriverChip(); };
+  api.statusListener = () => { syncAccountDataFromServer(); };
   updateDriverChip();
   void api.ensureSession();
+}
+
+function applyServerPreferences(prefs) {
+  if (!game || !prefs) return;
+  const idx = CAR_MODELS.findIndex((m) => m.id === prefs.selectedCar);
+  if (idx >= 0 && idx !== game.selectedCar && game.state === 'menu') {
+    game.selectCar(idx);
+    refreshGarageUI();
+  }
+  if (DIFFICULTIES[prefs.difficulty]) game.difficulty = prefs.difficulty;
+  if (typeof prefs.muted === 'boolean') {
+    game.audio.muted = prefs.muted;
+    game.audio.setMuted(prefs.muted);
+  }
+  updateMenuHero();
+  syncSoundUI();
+  saveSettings();
+}
+
+/** 每当前后端档案发生变化（登录、升级、改偏好、结算入账）时，把账号数据同步进游戏。 */
+function syncAccountDataFromServer() {
+  if (!game) return;
+  const p = api.player;
+  updateDriverChip();
+  if (p?.wallet) game.setWallet(p.wallet.coins, p.wallet.totalCollected);
+  if (p?.preferences) applyServerPreferences(p.preferences);
+  else updateMenuHero();
+  if (!profileLoading && !profileModal.classList.contains('hidden') && document.activeElement !== $('#profile-name-input')) renderProfile();
+}
+
+/** 放弃未完成的在线比赛时，把乐观显示的金币数回滚到服务器账号余额。 */
+function syncWalletFromServer() {
+  if (!game || api.status !== 'online' || !api.player?.wallet) return;
+  game.setWallet(api.player.wallet.coins, api.player.wallet.totalCollected);
+  setText($('#wallet-coins'), Number(game.wallet.coins).toLocaleString('en-US'));
+}
+
+async function pushPreference(patch) {
+  if (!game || api.status !== 'online' || !api.token) return;
+  try {
+    await api.updatePreferences(patch);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 0) updateDriverChip();
+    console.warn('[VESPER] 偏好设置云端同步失败:', err?.message || err);
+  }
 }
 
 function prepareOnlineStrip() {
@@ -437,6 +485,8 @@ async function submitOnlineResult(res, ticketPromise, seq) {
     bestLapMs: Math.round(res.player.bestLap * 1000),
     lapTimesMs: res.player.lapTimes.map((t) => Math.round(t * 1000)),
     placement: res.player.position,
+    coinsCollected: res.coinsCollected || 0,
+    nitroCollected: res.nitroCollected || 0,
   };
   try {
     const data = await api.finishRace(payload);
@@ -591,6 +641,61 @@ function setProfileMessage(text, tone = '') {
   el.className = `profile-msg${tone ? ` is-${tone}` : ''}`;
 }
 
+function setAuthMessage(text, tone = '') {
+  const el = $('#auth-msg');
+  if (!el) return;
+  el.textContent = text;
+  el.className = `auth-msg${tone ? ` is-${tone}` : ''}`;
+}
+
+function setAuthTab(mode) {
+  if (mode !== 'register') mode = 'login';
+  $('#login-form').classList.toggle('hidden', mode !== 'login');
+  $('#register-form').classList.toggle('hidden', mode !== 'register');
+  document.querySelectorAll('[data-auth-tab]').forEach((btn) => {
+    const active = btn.dataset.authTab === mode;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  setAuthMessage('');
+}
+
+function openAuthForms(mode) {
+  $('#account-guest-forms').classList.remove('hidden');
+  setAuthTab(mode);
+  setTimeout(() => $(mode === 'register' ? '#register-username' : '#login-username')?.focus({ preventScroll: true }), 30);
+}
+
+function closeAuthForms() {
+  $('#account-guest-forms')?.classList.add('hidden');
+  setAuthMessage('');
+}
+
+function setAuthBusy(busy) {
+  authBusy = busy;
+  document.querySelectorAll('.account-field input, #btn-login-submit, #btn-register-submit, #btn-logout').forEach((el) => { el.disabled = busy; });
+  $('#btn-logout').textContent = busy ? '正在退出…' : '退出登录';
+  $('#btn-login-submit b').textContent = busy ? '正在登录…' : '登录并同步存档';
+  $('#btn-register-submit b').textContent = busy ? '正在创建账号…' : '创建正式账号';
+}
+
+function renderAccountPanel(p, online) {
+  const registered = p?.kind === 'registered';
+  const panel = $('#account-panel');
+  panel.classList.toggle('is-registered', registered);
+  panel.classList.toggle('is-guest', !registered);
+  $('#account-bound').classList.toggle('hidden', !registered);
+  $('#account-guest-bar').classList.toggle('hidden', registered);
+  if (registered) {
+    $('#account-guest-forms').classList.add('hidden');
+    $('#account-username').textContent = `@${p.username}`;
+    const note = $('#account-bound .account-bound-info small');
+    note.textContent = online
+      ? '云端存档已开启 · 金币资产、完赛战绩、个人最佳、最近比赛与偏好设置均保存在 MySQL'
+      : '当前离线 · 账号数据已保存在服务器，重新连接后继续同步金币、战绩与偏好设置';
+  }
+}
+
 function renderProfile() {
   if (!game) return;
   const p = api.player;
@@ -608,6 +713,7 @@ function renderProfile() {
   } else {
     statusLine.textContent = '离线模式 · 排行榜服务暂时无法连接，当前比赛成绩只保存在本机，恢复连接后可继续同步。';
   }
+  renderAccountPanel(p, online);
   const input = $('#profile-name-input');
   if (document.activeElement !== input) input.value = name;
   input.disabled = profileLoading || api.status === 'connecting';
@@ -616,6 +722,7 @@ function renderProfile() {
   const fallbackRaces = local.races || 0, fallbackWins = local.wins || 0;
   $('#profile-races').textContent = String(p?.stats?.races ?? fallbackRaces);
   $('#profile-wins').textContent = String(p?.stats?.wins ?? fallbackWins);
+  $('#profile-coins').textContent = Number(p?.wallet?.coins ?? game.wallet?.coins ?? 0).toLocaleString('en-US');
   const bestRaceMs = p?.stats?.bestRaceMs ?? (local.bestRace != null ? Math.round(local.bestRace * 1000) : null);
   const bestLapMs = p?.stats?.bestLapMs ?? (local.bestLap != null ? Math.round(local.bestLap * 1000) : null);
   $('#profile-best-race').textContent = msTime(bestRaceMs);
@@ -632,7 +739,7 @@ function renderProfile() {
       const dateText = Number.isNaN(date.getTime()) ? '' : `${pad2(date.getMonth() + 1)}/${pad2(date.getDate())}`;
       return `<div class="profile-recent-row pos-${r.placement}">
         <span class="profile-recent-pos">P${r.placement}</span>
-        <span class="profile-recent-main">${escapeHtml(carNameById(r.carId))}<small>${escapeHtml(difficultyLabel(r.difficulty))}组 · 赤霞湾环道</small></span>
+        <span class="profile-recent-main">${escapeHtml(carNameById(r.carId))}<small>${escapeHtml(difficultyLabel(r.difficulty))}组 · 赤霞湾环道${r.coinsCollected > 0 ? ` · 金币 +${r.coinsCollected}` : ''}</small></span>
         <span class="profile-recent-time">${formatTime(r.totalTimeMs / 1000)}</span>
         <span class="profile-recent-date">${dateText}</span>
       </div>`;
@@ -659,7 +766,7 @@ async function refreshProfileData() {
     profileLoading = false;
     profileRecent = races;
     renderProfile();
-    setProfileMessage(player.kind === 'guest' ? '在线档案已同步 · 游客身份同样可以上榜' : '在线档案已同步', 'success');
+    setProfileMessage(player.kind === 'guest' ? '游客档案已同步 · 注册正式账号可把金币与全部数据绑定到账号' : '在线档案已同步 · 金币、战绩与偏好均为最新', 'success');
     updateDriverChip();
   } catch (err) {
     if (req !== profileRequestId) return;
@@ -677,6 +784,7 @@ function openProfile() {
   profileRecent = null;
   profileLoading = false;
   setProfileMessage('');
+  closeAuthForms();
   if (api.status === 'online' || api.status === 'connecting' || api.status === 'idle') {
     void refreshProfileData();
   } else {
@@ -731,6 +839,105 @@ async function saveProfileName() {
 }
 
 // ---------------------------------------------------------------------------
+// 正式账号：注册（游客升级）/ 登录 / 退出与全量存档同步
+// ---------------------------------------------------------------------------
+async function handleLoginSubmit(event) {
+  event.preventDefault();
+  if (authBusy) return;
+  const username = $('#login-username').value.trim().toLowerCase();
+  const password = $('#login-password').value;
+  if (!username || !password) {
+    setAuthMessage('请输入用户名和密码', 'error');
+    return;
+  }
+  game.audio.init();
+  game.audio.uiClick();
+  setAuthBusy(true);
+  setAuthMessage('正在验证账号并恢复云端存档…');
+  try {
+    const player = await api.login(username, password);
+    $('#login-password').value = '';
+    profileRecent = null;
+    setAuthBusy(false);
+    updateDriverChip();
+    await refreshProfileData();
+    setProfileMessage(`欢迎回来，${player.nickname}！金币资产、战绩、个人最佳与偏好设置已从账号恢复。`, 'success');
+  } catch (err) {
+    setAuthBusy(false);
+    setAuthMessage(err instanceof ApiError ? err.message : '登录失败，请检查网络后重试', 'error');
+  }
+}
+
+async function handleRegisterSubmit(event) {
+  event.preventDefault();
+  if (authBusy) return;
+  const username = $('#register-username').value.trim().toLowerCase();
+  const password = $('#register-password').value;
+  const confirm = $('#register-confirm').value;
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+    setAuthMessage('用户名需为 3–20 位小写字母、数字或下划线', 'error');
+    $('#register-username').focus();
+    return;
+  }
+  if (password.length < 8 || password.length > 72) {
+    setAuthMessage('密码长度需为 8–72 位，建议混合字母与数字', 'error');
+    $('#register-password').focus();
+    return;
+  }
+  if (password !== confirm) {
+    setAuthMessage('两次输入的密码不一致，请重新确认', 'error');
+    $('#register-confirm').focus();
+    return;
+  }
+  game.audio.init();
+  game.audio.uiClick();
+  setAuthBusy(true);
+  const wasGuest = api.player?.kind === 'guest';
+  setAuthMessage(wasGuest ? '正在创建正式账号并迁移当前游客的全部数据…' : '正在创建正式账号…');
+  try {
+    const player = await api.register({ username, password, nickname: api.player?.nickname });
+    $('#register-password').value = '';
+    $('#register-confirm').value = '';
+    profileRecent = null;
+    setAuthBusy(false);
+    updateDriverChip();
+    await refreshProfileData();
+    setProfileMessage(
+      wasGuest
+        ? `正式账号 @${player.username} 已创建并绑定 · 游客阶段的金币、战绩、个人最佳与偏好全部保留。`
+        : `正式账号 @${player.username} 已创建 · 云端存档已开启。`,
+      'success',
+    );
+  } catch (err) {
+    setAuthBusy(false);
+    setAuthMessage(err instanceof ApiError ? err.message : '注册失败，请检查网络后重试', 'error');
+  }
+}
+
+async function handleLogout() {
+  if (authBusy) return;
+  game.audio.init();
+  game.audio.uiClick();
+  setAuthBusy(true);
+  closeAuthForms();
+  setProfileMessage('正在保存并退出正式账号…');
+  try {
+    const player = await api.logout();
+    if (!player) {
+      game.setWallet(0, 0);
+      updateMenuHero();
+    }
+    profileRecent = null;
+    setAuthBusy(false);
+    await refreshProfileData();
+    setProfileMessage('已安全退出正式账号 · 当前为本机的新游客会话，再次登录即可恢复全部云端数据。', 'success');
+  } catch (err) {
+    setAuthBusy(false);
+    setProfileMessage(err instanceof ApiError ? err.message : '退出登录失败，请稍后重试', 'error');
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Sound toggle
 // ---------------------------------------------------------------------------
 function syncSoundUI() {
@@ -751,6 +958,7 @@ function toggleSound() {
   if (!next) game.audio.uiClick();
   syncSoundUI();
   saveSettings();
+  void pushPreference({ muted: next });
 }
 
 // ---------------------------------------------------------------------------
@@ -797,6 +1005,7 @@ function setDifficulty(id) {
   game.audio.uiClick();
   syncDifficultyUI();
   saveSettings();
+  void pushPreference({ difficulty: id });
 }
 
 function buildGarage() {
@@ -858,6 +1067,7 @@ function selectCarInGarage(index) {
   refreshGarageUI();
   updateMenuHero();
   saveSettings();
+  void pushPreference({ selectedCar: CAR_MODELS[index].id });
 }
 
 function openGarage() {
@@ -889,6 +1099,7 @@ function startRace() {
   if (!game) return;
   game.audio.init();
   game.audio.uiClick();
+  syncWalletFromServer();
   const spec = CAR_MODELS[game.selectedCar];
   submissionSeq++;
   // 发车同时向后端申请一次性赛事票据；不阻塞倒计时，断网时自动降级为离线成绩。
@@ -901,6 +1112,7 @@ function startRace() {
 function restartRace() {
   if (!game) return;
   game.audio.init();
+  syncWalletFromServer();
   const spec = CAR_MODELS[game.selectedCar];
   submissionSeq++;
   raceTicketPromise = api.beginRace({ trackId: 'costa-rosa', carId: spec.id, difficulty: game.difficulty, laps: 3 })
@@ -1170,6 +1382,16 @@ function wireEvents() {
   // Driver profile modal
   $('#btn-profile-close').addEventListener('click', closeProfile);
   profileModal.addEventListener('pointerdown', (e) => { if (e.target === profileModal) closeProfile(); });
+  $('#btn-show-login').addEventListener('click', () => { game.audio.uiClick(); openAuthForms('login'); });
+  $('#btn-show-register').addEventListener('click', () => { game.audio.uiClick(); openAuthForms('register'); });
+  $$('[data-auth-tab]').forEach((btn) => btn.addEventListener('click', () => {
+    game.audio.uiClick();
+    setAuthTab(btn.dataset.authTab);
+    $(btn.dataset.authTab === 'register' ? '#register-username' : '#login-username')?.focus({ preventScroll: true });
+  }));
+  $('#login-form').addEventListener('submit', (e) => { void handleLoginSubmit(e); });
+  $('#register-form').addEventListener('submit', (e) => { void handleRegisterSubmit(e); });
+  $('#btn-logout').addEventListener('click', () => { void handleLogout(); });
   $('#btn-save-name').addEventListener('click', () => { game.audio.uiClick(); void saveProfileName(); });
   $('#profile-name-input').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); void saveProfileName(); }
