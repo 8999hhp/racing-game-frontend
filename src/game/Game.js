@@ -128,6 +128,30 @@ export class Game {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.records)); } catch { /* 隐私模式忽略 */ }
   }
 
+  /**
+   * 用云端车手档案覆盖本地纪录：个人最快圈速、最佳完赛、场次与夺冠数来自服务器，
+   * 换浏览器或设备登录后也能立即恢复；同时按 playerId 隔离不同账号的本地缓存。
+   */
+  syncRecordsFromPlayer(player) {
+    const stats = player?.stats;
+    if (!stats || typeof stats !== 'object') return;
+    const prev = this.records;
+    const samePlayer = Boolean(prev.playerId && player.id && prev.playerId === player.id);
+    const msToSec = (ms) => (typeof ms === 'number' && Number.isFinite(ms) ? ms / 1000 : null);
+    const updated = {
+      playerId: player.id || null,
+      bestLap: msToSec(stats.bestLapMs),
+      bestRace: msToSec(stats.bestRaceMs),
+      races: Number.isInteger(stats.races) ? stats.races : 0,
+      wins: Number.isInteger(stats.wins) ? stats.wins : 0,
+      bestCar: samePlayer ? prev.bestCar : null,
+    };
+    if (JSON.stringify(updated) === JSON.stringify(prev)) return;
+    this.records = updated;
+    this.saveRecords();
+    this.cb.onRecordsSynced?.(updated);
+  }
+
   // -------------------------------------------------------------------------
   // 金币资产（本地钱包，跨场次持久化）
   // -------------------------------------------------------------------------
@@ -1027,6 +1051,7 @@ export class Game {
     const newBestLap = prev.bestLap == null || playerEntry.bestLap < prev.bestLap - 1e-6;
     const newBestRace = prev.bestRace == null || playerEntry.totalTime < prev.bestRace - 1e-6;
     const updated = {
+      playerId: prev.playerId || null,
       bestLap: newBestLap ? playerEntry.bestLap : prev.bestLap,
       bestRace: newBestRace ? playerEntry.totalTime : prev.bestRace,
       races: (prev.races || 0) + 1,

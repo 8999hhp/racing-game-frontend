@@ -78,7 +78,7 @@ export class VesperApi {
     this.statusListener?.(this.status, this);
   }
 
-  async rawRequest(path, { method = 'GET', body, token, timeout = 8000, cache = 'no-store' } = {}) {
+  async rawRequest(path, { method = 'GET', body, token, timeout = 8000, cache = 'no-store', keepalive = false } = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
     const headers = { Accept: 'application/json' };
@@ -87,7 +87,7 @@ export class VesperApi {
     let response;
     try {
       response = await fetch(`${this.base}${path}`, {
-        method, headers, signal: controller.signal, cache,
+        method, headers, signal: controller.signal, cache, keepalive,
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
     } catch (err) {
@@ -179,6 +179,13 @@ export class VesperApi {
     return data.player;
   }
 
+  /** 读取车手完整云端存档：统计（含个人最快圈速）、钱包、偏好、各难度最佳与最近比赛。 */
+  async getMyData() {
+    const data = await this.authorized('/me/data');
+    if (data?.player) this.updatePlayer(data.player);
+    return data;
+  }
+
   async rename(nickname) {
     const data = await this.authorized('/me', { method: 'PATCH', body: { nickname } });
     this.updatePlayer(data.player);
@@ -250,7 +257,8 @@ export class VesperApi {
   }
 
   async finishRace(payload) {
-    const data = await this.authorized('/races/finish', { method: 'POST', body: payload, timeout: 10000 });
+    // keepalive：即使冲线后立即关闭页面，也尽量让这次成绩提交完成，避免云端漏存
+    const data = await this.authorized('/races/finish', { method: 'POST', body: payload, timeout: 10000, keepalive: true });
     if (data?.player) this.updatePlayer(data.player);
     return data;
   }

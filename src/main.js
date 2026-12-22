@@ -428,8 +428,10 @@ function syncAccountDataFromServer() {
   const p = api.player;
   updateDriverChip();
   if (p?.wallet) game.setWallet(p.wallet.coins, p.wallet.totalCollected);
+  // 云端档案是个人最快圈速、最佳完赛与战绩的唯一权威来源，登录/刷新后立即同步到首页纪录与本地缓存
+  game.syncRecordsFromPlayer(p);
   if (p?.preferences) applyServerPreferences(p.preferences);
-  else updateMenuHero();
+  updateMenuHero();
   if (!profileLoading && !profileModal.classList.contains('hidden') && document.activeElement !== $('#profile-name-input')) renderProfile();
 }
 
@@ -491,6 +493,7 @@ async function submitOnlineResult(res, ticketPromise, seq) {
   try {
     const data = await api.finishRace(payload);
     if (seq !== submissionSeq) return;
+    game.syncRecordsFromPlayer(api.player);
     const group = difficultyLabel(res.difficulty);
     let text = '成绩已通过校验并写入全球排行榜';
     if (data.records?.race || data.records?.lap) text += ' · 刷新个人最佳';
@@ -739,7 +742,7 @@ function renderProfile() {
       const dateText = Number.isNaN(date.getTime()) ? '' : `${pad2(date.getMonth() + 1)}/${pad2(date.getDate())}`;
       return `<div class="profile-recent-row pos-${r.placement}">
         <span class="profile-recent-pos">P${r.placement}</span>
-        <span class="profile-recent-main">${escapeHtml(carNameById(r.carId))}<small>${escapeHtml(difficultyLabel(r.difficulty))}组 · 赤霞湾环道${r.coinsCollected > 0 ? ` · 金币 +${r.coinsCollected}` : ''}</small></span>
+        <span class="profile-recent-main">${escapeHtml(carNameById(r.carId))}<small>${escapeHtml(difficultyLabel(r.difficulty))}组 · 赤霞湾环道 · 最快圈 ${msTime(r.bestLapMs)}${r.coinsCollected > 0 ? ` · 金币 +${r.coinsCollected}` : ''}</small></span>
         <span class="profile-recent-time">${formatTime(r.totalTimeMs / 1000)}</span>
         <span class="profile-recent-date">${dateText}</span>
       </div>`;
@@ -761,12 +764,12 @@ async function refreshProfileData() {
       updateDriverChip();
       return;
     }
-    const [player, races] = await Promise.all([api.refreshProfile(), api.recentRaces(6)]);
+    const data = await api.getMyData();
     if (req !== profileRequestId) return;
     profileLoading = false;
-    profileRecent = races;
+    profileRecent = (data.recentRaces || []).slice(0, 6);
     renderProfile();
-    setProfileMessage(player.kind === 'guest' ? '游客档案已同步 · 注册正式账号可把金币与全部数据绑定到账号' : '在线档案已同步 · 金币、战绩与偏好均为最新', 'success');
+    setProfileMessage(data.player?.kind === 'guest' ? '游客档案已同步 · 注册正式账号可把金币与全部数据绑定到账号' : '在线档案已同步 · 金币、战绩与偏好均为最新', 'success');
     updateDriverChip();
   } catch (err) {
     if (req !== profileRequestId) return;
