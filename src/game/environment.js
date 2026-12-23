@@ -60,18 +60,19 @@ function createSky(scene) {
   const skyGroup = new THREE.Group();
   skyGroup.name = 'sky';
   const uniforms = {
-    uTopColor: { value: new THREE.Color('#030612') },
-    uMidColor: { value: new THREE.Color('#152446') },
-    uRoseColor: { value: new THREE.Color('#754051') },
-    uHorizonColor: { value: new THREE.Color('#f08b5b') },
-    uGroundColor: { value: new THREE.Color('#090a14') },
-    uGlowColor: { value: new THREE.Color('#ff7338') },
+    uTopColor: { value: new THREE.Color('#070923') },
+    uMidColor: { value: new THREE.Color('#342173') },
+    uRoseColor: { value: new THREE.Color('#b84b82') },
+    uHorizonColor: { value: new THREE.Color('#ff9c72') },
+    uGroundColor: { value: new THREE.Color('#160e2a') },
+    uGlowColor: { value: new THREE.Color('#ff7b4a') },
     uSunCore: { value: new THREE.Color('#fff3c9') },
     uSunDir: { value: SUN_DIR.clone() },
     uCloudLit: { value: new THREE.Color('#ff854a') },
     uCloudShade: { value: new THREE.Color('#263555') },
     uCloudAmount: { value: 0.74 },
     uSunVisibility: { value: 1.0 },
+    uClassicSky: { value: 1.0 },
     uTime: { value: 0 },
   };
   const material = new THREE.ShaderMaterial({
@@ -100,6 +101,7 @@ function createSky(scene) {
       uniform vec3 uCloudShade;
       uniform float uCloudAmount;
       uniform float uSunVisibility;
+      uniform float uClassicSky;
       uniform float uTime;
       varying vec3 vDir;
 
@@ -147,22 +149,37 @@ function createSky(scene) {
         float haze = pow(max(1.0 - abs(h) * 6.0, 0.0), 3.0);
         col += uGlowColor * haze * pow(sunDot, 3.0) * 0.33 * uSunVisibility;
 
-        // 体积感积云：暖色受光面、冷蓝紫云底，多层 fBm 模拟透光与厚度
-        float az = atan(d.x, d.z) + uTime * 0.0016;
-        vec2 cp = vec2(az * 3.9 + h * 12.0, h * 26.0);
-        float cBase = fbm(cp + vec2(0.0, -2.6));
-        float cDetail = fbm(cp * 2.55 + vec2(cBase * 1.7, cBase * 0.85));
-        float cWisp = fbm(cp * 5.8 - vec2(uTime * 0.014, 0.0));
-        float density = cBase * 0.64 + cDetail * 0.26 + cWisp * 0.1;
-        float mask = smoothstep(0.008, 0.065, h) * (1.0 - smoothstep(0.19, 0.38, h));
-        float cloud = smoothstep(0.47, 0.68, density) * mask;
-        float thick = smoothstep(0.49, 0.76, cDetail * 0.62 + cBase * 0.42);
-        float silver = pow(sunDot, 5.0) * uSunVisibility;
-        vec3 cloudShade = uCloudShade * mix(0.78, 1.12, smoothstep(0.0, 0.22, h));
-        vec3 cloudCol = mix(cloudShade, uCloudLit, clamp(silver * 2.4 + (cDetail - 0.48) * 1.15, 0.0, 1.0));
-        cloudCol += uGlowColor * (pow(sunDot, 10.0) * 1.25 + silver * 0.25) * uSunVisibility;
-        cloudCol *= mix(1.0, 0.64, thick * 0.7);
-        col = mix(col, cloudCol, clamp(cloud * uCloudAmount, 0.0, 1.0));
+        // 主干暮色海岸：被夕阳染成玫红与金色的高空薄云
+        if (uClassicSky > 0.001) {
+          float azC = atan(d.x, d.z) + uTime * 0.0022;
+          float cc1 = fbm(vec2(azC * 4.6 + h * 17.0, h * 42.0 - 3.0));
+          float cc2 = fbm(vec2(azC * 11.0 - h * 24.0, h * 86.0 + 8.0));
+          float cmask = smoothstep(0.018, 0.085, h) * (1.0 - smoothstep(0.2, 0.46, h));
+          float ccloud = smoothstep(0.5, 0.78, cc1 * 0.76 + cc2 * 0.32) * cmask;
+          vec3 ccol = mix(uRoseColor, uGlowColor, smoothstep(0.0, 0.2, h) * 0.8);
+          ccol = mix(ccol, uMidColor, smoothstep(0.09, 0.4, h));
+          ccol += uGlowColor * pow(sunDot, 4.0) * 0.8;
+          col = mix(col, ccol, ccloud * 0.5 * uClassicSky);
+        }
+
+        // 分支雨夜都市：体积感积云，暖色受光面、冷蓝紫云底
+        if (uClassicSky < 0.999) {
+          float az = atan(d.x, d.z) + uTime * 0.0016;
+          vec2 cp = vec2(az * 3.9 + h * 12.0, h * 26.0);
+          float cBase = fbm(cp + vec2(0.0, -2.6));
+          float cDetail = fbm(cp * 2.55 + vec2(cBase * 1.7, cBase * 0.85));
+          float cWisp = fbm(cp * 5.8 - vec2(uTime * 0.014, 0.0));
+          float density = cBase * 0.64 + cDetail * 0.26 + cWisp * 0.1;
+          float mask = smoothstep(0.008, 0.065, h) * (1.0 - smoothstep(0.19, 0.38, h));
+          float cloud = smoothstep(0.47, 0.68, density) * mask;
+          float thick = smoothstep(0.49, 0.76, cDetail * 0.62 + cBase * 0.42);
+          float silver = pow(sunDot, 5.0) * uSunVisibility;
+          vec3 cloudShade = uCloudShade * mix(0.78, 1.12, smoothstep(0.0, 0.22, h));
+          vec3 cloudCol = mix(cloudShade, uCloudLit, clamp(silver * 2.4 + (cDetail - 0.48) * 1.15, 0.0, 1.0));
+          cloudCol += uGlowColor * (pow(sunDot, 10.0) * 1.25 + silver * 0.25) * uSunVisibility;
+          cloudCol *= mix(1.0, 0.64, thick * 0.7);
+          col = mix(col, cloudCol, clamp(cloud * uCloudAmount, 0.0, 1.0) * (1.0 - uClassicSky));
+        }
 
         // 太阳圆盘（带柔和临边）
         float ang = acos(clamp(dot(d, sunDir), -1.0, 1.0));
@@ -326,8 +343,8 @@ function buildDashedCentreLine(track, width, dash, gap, y) {
 function buildKerbs(track) {
   const positions = [];
   const colors = [];
-  const ivory = new THREE.Color('#d8c6a8');
-  const red = new THREE.Color('#a93c2d');
+  const ivory = new THREE.Color('#fff0d8');
+  const red = new THREE.Color('#ff453a');
   const block = 5;
   const y = 0.016;
   const M = track.M;
@@ -413,9 +430,9 @@ function createPalmGeometries() {
   const fronds = 11;
   const rings = 9;
   const pos = [], col = [], idx = [];
-  const cA = new THREE.Color('#0b2223');
-  const cB = new THREE.Color('#153b36');
-  const cC = new THREE.Color('#4a5c39');
+  const cA = new THREE.Color('#124d4d');
+  const cB = new THREE.Color('#1c7365');
+  const cC = new THREE.Color('#7ca45d');
   const tmp = new THREE.Color();
   for (let k = 0; k < fronds; k++) {
     const angle = (k / fronds) * Math.PI * 2 + (k % 2) * 0.18 + 0.3;
@@ -658,8 +675,8 @@ function createNeonDistrict(scene, track) {
 // 主入口
 // ---------------------------------------------------------------------------
 export function createEnvironment(scene, track, renderer) {
-  const fogColor = new THREE.Color('#514456');
-  scene.fog = new THREE.Fog(fogColor, 170, 1180);
+  const fogColor = new THREE.Color('#d07892');
+  scene.fog = new THREE.Fog(fogColor, 190, 1320);
 
   // —— 环境反射 ——
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -670,29 +687,29 @@ export function createEnvironment(scene, track, renderer) {
     envSource.dispose();
   }
   scene.environment = environmentTargets[DEFAULT_SCENE];
-  scene.environmentIntensity = 1.02;
+  scene.environmentIntensity = 0.78;
   pmrem.dispose();
 
   // —— 天空与远山 ——
   const sky = createSky(scene);
   const mountainRings = [
     createMountainRing({
-    radius: 1280, basePeak: 58, amplitude: 190, seed: 2.13, colors: ['#23233b', '#74484e'], sunCap: 92,
+    radius: 1280, basePeak: 58, amplitude: 190, seed: 2.13, colors: ['#442b68', '#b55d92'], sunCap: 92,
     }),
     createMountainRing({
-    radius: 1000, basePeak: 34, amplitude: 132, seed: 5.77, colors: ['#14192c', '#483247'], sunCap: 60,
+    radius: 1000, basePeak: 34, amplitude: 132, seed: 5.77, colors: ['#2a1c50', '#77437f'], sunCap: 60,
     }),
     createMountainRing({
-    radius: 780, basePeak: 18, amplitude: 76, seed: 9.41, colors: ['#090e1c', '#252235'], sunCap: 38, bottomY: -35,
+    radius: 780, basePeak: 18, amplitude: 76, seed: 9.41, colors: ['#161230', '#3d2b5f'], sunCap: 38, bottomY: -35,
     }),
   ];
   for (const m of mountainRings) scene.add(m);
 
   // —— 灯光 ——
-  const hemi = new THREE.HemisphereLight(0x7898c4, 0x2b1a19, 0.82);
+  const hemi = new THREE.HemisphereLight(0x8a8cff, 0x3a2038, 1.15);
   scene.add(hemi);
 
-  const sunLight = new THREE.DirectionalLight(0xffb26e, 3.9);
+  const sunLight = new THREE.DirectionalLight(0xffc28a, 3.15);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
   sunLight.shadow.camera.left = -42;
@@ -706,7 +723,7 @@ export function createEnvironment(scene, track, renderer) {
   scene.add(sunLight);
   scene.add(sunLight.target);
 
-  const fillLight = new THREE.DirectionalLight(0x547fb0, 1.3);
+  const fillLight = new THREE.DirectionalLight(0x718bff, 1.1);
   scene.add(fillLight);
   scene.add(fillLight.target);
 
@@ -743,10 +760,10 @@ export function createEnvironment(scene, track, renderer) {
     const count = pos.count;
     terrainGeo = geo; terrainCount = count; terrainShade = new Float32Array(count * 2);
     const colors = new Float32Array(count * 3);
-    const cLow = new THREE.Color('#101724');
-    const cMid = new THREE.Color('#242638');
-    const cHigh = new THREE.Color('#594044');
-    const cWarm = new THREE.Color('#a4674c');
+    const cLow = new THREE.Color('#221c3a');
+    const cMid = new THREE.Color('#673b50');
+    const cHigh = new THREE.Color('#b56b61');
+    const cWarm = new THREE.Color('#d48b6d');
     const c = new THREE.Color();
     for (let i = 0; i < count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
@@ -765,7 +782,7 @@ export function createEnvironment(scene, track, renderer) {
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
     const mat = new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: 0.86, metalness: 0.03, flatShading: false, envMapIntensity: 0.42,
+      vertexColors: true, roughness: 0.96, metalness: 0.0, flatShading: true, envMapIntensity: 0.4,
     });
     terrainMat = mat;
     const terrain = new THREE.Mesh(geo, mat);
@@ -784,14 +801,14 @@ export function createEnvironment(scene, track, renderer) {
   const wetRough = TX.createWetRoughnessTexture();
   const snowRoad = TX.createSnowRoadTextures();
   const asphaltMat = new THREE.MeshPhysicalMaterial({
-    map: asphaltTex, color: 0xd2dae4, roughnessMap: wetRough, roughness: 0.48, metalness: 0.24,
-    clearcoat: 1.0, clearcoatRoughness: 0.105, envMapIntensity: 1.62, ior: 1.46,
+    map: asphaltTex, color: 0xffffff, roughness: 0.78, metalness: 0.08,
+    clearcoat: 0, clearcoatRoughness: 0.105, envMapIntensity: 0.65, ior: 1.46,
   });
   const road = new THREE.Mesh(makeRibbon(track, -ROAD_HALF, ROAD_HALF, 0, { uScale: 2.2, vScale: 1 / 7.5 }), asphaltMat);
   road.receiveShadow = true;
   roadGroup.add(road);
 
-  const shoulderMat = new THREE.MeshStandardMaterial({ color: 0x1c2625, roughness: 0.8, metalness: 0.04, envMapIntensity: 0.5 });
+  const shoulderMat = new THREE.MeshStandardMaterial({ color: 0x2d2434, roughness: 0.94, metalness: 0.02, envMapIntensity: 0.5 });
   for (const side of [-1, 1]) {
     const latA = side === -1 ? -(WALL_LAT + 0.62) : ROAD_HALF - 0.02;
     const latB = side === -1 ? -ROAD_HALF + 0.02 : WALL_LAT + 0.62;
@@ -801,14 +818,14 @@ export function createEnvironment(scene, track, renderer) {
   }
 
   const lineMat = new THREE.MeshStandardMaterial({
-    color: 0xe4d3b8, roughness: 0.32, metalness: 0.12, emissive: 0x1a120c, emissiveIntensity: 0.16, envMapIntensity: 1.0,
+    color: 0xf7ead8, roughness: 0.5, metalness: 0.05, emissive: 0x2b1c12, emissiveIntensity: 0.2, envMapIntensity: 0.5,
   });
   for (const side of [-1, 1]) {
     const mid = side * (ROAD_HALF - 0.43);
     roadGroup.add(new THREE.Mesh(makeRibbon(track, mid - 0.072, mid + 0.072, 0.015), lineMat));
   }
   const dashMat = new THREE.MeshStandardMaterial({
-    color: 0xe6be83, roughness: 0.36, metalness: 0.08, emissive: 0x1a1109, emissiveIntensity: 0.18, envMapIntensity: 1.1,
+    color: 0xffe5b4, roughness: 0.56, metalness: 0.03, emissive: 0x2b1d0d, emissiveIntensity: 0.24,
   });
   const centre = new THREE.Mesh(buildDashedCentreLine(track, 0.17, 3.6, 7.4, 0.014), dashMat);
   centre.receiveShadow = true;
@@ -885,10 +902,10 @@ export function createEnvironment(scene, track, renderer) {
     bodies.receiveShadow = true;
     bodies.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     const dummy = new THREE.Object3D();
-    const cRed = new THREE.Color('#a53b2d');
-    const cIvory = new THREE.Color('#d5c4a7');
-    const cDarkA = new THREE.Color('#171c28');
-    const cDarkB = new THREE.Color('#202634');
+    const cRed = new THREE.Color('#ef463c');
+    const cIvory = new THREE.Color('#f5ead5');
+    const cDarkA = new THREE.Color('#241f30');
+    const cDarkB = new THREE.Color('#30283d');
     let idx = 0;
     const frame = {};
     for (const side of [-1, 1]) {
@@ -1049,7 +1066,7 @@ export function createEnvironment(scene, track, renderer) {
       const frame = new THREE.Mesh(new THREE.BoxGeometry(W + 0.16, H + 0.16, 0.16), frameMat);
       group.add(frame);
       if (!boardTexCache[spot.tex]) boardTexCache[spot.tex] = TX.createBoardTexture(spot.tex);
-      const faceMat = new THREE.MeshBasicMaterial({ map: boardTexCache[spot.tex], color: 0x939ba4, toneMapped: true, fog: true });
+      const faceMat = new THREE.MeshBasicMaterial({ map: boardTexCache[spot.tex], toneMapped: false, fog: false });
       boardMats.push(faceMat);
       const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), faceMat);
       face.position.z = 0.085;
@@ -1101,9 +1118,9 @@ export function createEnvironment(scene, track, renderer) {
       addPalmAt(s, lat, 0.82 + rnd() * 0.36);
     }
     palmCount.push(...placements);
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x2a1d21, roughness: 0.9, metalness: 0, envMapIntensity: 0.35 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5b3740, roughness: 0.93, metalness: 0, envMapIntensity: 0.3 });
     const leafMat = new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: 0.74, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.45,
+      vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.35,
     });
     palmLeafMat = leafMat; palmTrunkMat = trunkMat;
     const trunks = new THREE.InstancedMesh(trunk, trunkMat, placements.length);
@@ -1246,34 +1263,44 @@ export function createEnvironment(scene, track, renderer) {
       arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b;
     }
     terrainGeo.attributes.color.needsUpdate = true;
-    terrainMat.envMapIntensity = id === 'rain' ? .72 : id === 'snow' ? .38 : .42;
+    terrainMat.envMapIntensity = id === 'rain' ? .72 : id === 'snow' ? .38 : id === 'dusk' ? .4 : .42;
+    terrainMat.flatShading = id === 'dusk';
+    terrainMat.needsUpdate = true;
   }
   function applyStaticTheme(id) {
     const p = SCENE_PRESETS[id];
+    const classic = id === 'dusk';
     scene.environment = environmentTargets[p.theme.environmentKey] || environmentTargets.dusk;
     applyTerrainPalette(id);
     const snow = p.theme.roadMode === 'snow';
     asphaltMat.map = snow ? snowRoad.map : asphaltTex;
-    asphaltMat.roughnessMap = snow ? snowRoad.roughness : wetRough;
+    // 主干暮色海岸为干燥沥青；分支雨夜都市启用微湿积水粗糙度贴图
+    asphaltMat.roughnessMap = snow ? snowRoad.roughness : classic ? null : wetRough;
     asphaltMat.needsUpdate = true;
-    shoulderMat.color.set(snow ? '#aebdc9' : id === 'rain' ? '#131a28' : id === 'mist' ? '#33433f' : '#1c2625');
-    shoulderMat.roughness = snow ? .9 : id === 'rain' ? .48 : id === 'mist' ? .66 : .8;
+    shoulderMat.color.set(snow ? '#aebdc9' : classic ? '#2d2434' : id === 'rain' ? '#131a28' : id === 'mist' ? '#33433f' : '#1c2625');
+    shoulderMat.roughness = snow ? .9 : classic ? .94 : id === 'rain' ? .48 : id === 'mist' ? .66 : .8;
     shoulderMat.envMapIntensity = id === 'rain' ? .95 : .5;
+    palmTrunkMat.color.set(classic ? '#5b3740' : '#2a1d21');
+    for (const bm of boardMats) {
+      const wantToneMapped = !classic;
+      if (bm.toneMapped !== wantToneMapped) { bm.toneMapped = wantToneMapped; bm.fog = wantToneMapped; bm.needsUpdate = true; }
+    }
     for (const m of mountainRings) {
       m.material.color.set(p.theme.mountainTint);
       const fogOn = p.theme.mountainFog > .5;
       if (m.material.fog !== fogOn) { m.material.fog = fogOn; m.material.needsUpdate = true; }
-      m.visible = id !== 'rain' && id !== 'volcano'; // city/volcano own the horizon
+      m.visible = classic || (id !== 'rain' && id !== 'volcano'); // city/volcano own the horizon
     }
-    neonDistrict.group.visible = p.theme.neonOpacity > .005;
+    neonDistrict.group.visible = !classic && p.theme.neonOpacity > .005;
     extras.city.blocks.visible = id === 'rain';
     extras.city.streetGroup.visible = id === 'rain';
     extras.city.zebraGroup.visible = id === 'rain';
-    city.buildings.visible = id !== 'volcano';
+    city.buildings.visible = !classic && id !== 'volcano';
+    forest.visible = !classic;
   }
 
   const PALETTES = {
-    dusk: ['#101724', '#242638', '#594044', '#a4674c'],
+    dusk: ['#221c3a', '#673b50', '#b56b61', '#d48b6d'],
     mist: ['#283d3c', '#405957', '#768d79', '#b9ad7e'],
     rain: ['#050b14', '#0b1727', '#172337', '#302b45'],
     snow: ['#657789', '#9cadbc', '#d4dee6', '#eef5fb'],
@@ -1296,6 +1323,7 @@ export function createEnvironment(scene, track, renderer) {
     u.uSunCore.value.copy(r.skySun); u.uSunDir.value.copy(r.sunDir).normalize();
     u.uCloudLit.value.copy(r.cloudLit); u.uCloudShade.value.copy(r.cloudShade);
     u.uCloudAmount.value = r.cloudAmount; u.uSunVisibility.value = r.sunVisibility;
+    u.uClassicSky.value = r.classicSky ?? 0;
     sky.stars.opacity = r.starOpacity;
     hemi.color.copy(r.hemiSky); hemi.groundColor.copy(r.hemiGround); hemi.intensity = r.hemiIntensity;
     sunLight.color.copy(r.sunColor); sunLight.intensity = r.sunIntensity;
@@ -1308,7 +1336,8 @@ export function createEnvironment(scene, track, renderer) {
     asphaltMat.envMapIntensity = r.roadEnvMapIntensity; asphaltMat.color.copy(r.roadColor);
     guardBodyMat.color.copy(r.guardTint); guardRailMat.color.copy(r.guardTint);
     kerbMat.color.copy(r.kerbTint);
-    palmLeafMat.color.copy(r.vegetationTint); palmTrunkMat.color.set('#2a1d21').multiply(r.vegetationTint);
+    palmLeafMat.color.copy(r.vegetationTint);
+    palmTrunkMat.color.set(targetId === 'dusk' ? '#5b3740' : '#2a1d21').multiply(r.vegetationTint);
     if (targetId === 'mist') forest.material.color.set('#d7e5df'); else forest.material.color.copy(r.vegetationTint);
     city.material.emissiveIntensity = r.cityEmission; city.material.color.copy(r.cityColor); city.material.emissive.copy(r.cityEmissiveColor);
     for (const m of mountainRings) m.material.color.copy(r.mountainTint);

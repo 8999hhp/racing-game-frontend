@@ -231,27 +231,27 @@ export function createEnvironmentTexture(themeId = 'dusk') {
   const W = 1024, H = 512;
   const tex = makeCanvasTexture(W, H, (ctx) => {
     if (themeId !== 'dusk') { paintThemedEnvironment(ctx, W, H, themeId); return; }
+    // 暮色海岸的环境反射沿用主干原版紫玫瑰晚霞
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0.0, '#030511');
-    sky.addColorStop(0.2, '#0b132a');
-    sky.addColorStop(0.36, '#222345');
-    sky.addColorStop(0.43, '#493955');
-    sky.addColorStop(0.474, '#96554e');
-    sky.addColorStop(0.492, '#f18a52');
-    sky.addColorStop(0.5, '#ffd095');
-    sky.addColorStop(0.512, '#bf614a');
-    sky.addColorStop(0.555, '#5f3443');
-    sky.addColorStop(0.67, '#202239');
-    sky.addColorStop(1.0, '#060912');
+    sky.addColorStop(0.0, '#050516');
+    sky.addColorStop(0.2, '#111034');
+    sky.addColorStop(0.36, '#32216a');
+    sky.addColorStop(0.44, '#843b82');
+    sky.addColorStop(0.488, '#ff8269');
+    sky.addColorStop(0.5, '#ffc08c');
+    sky.addColorStop(0.512, '#e36d84');
+    sky.addColorStop(0.56, '#74366f');
+    sky.addColorStop(0.68, '#271638');
+    sky.addColorStop(1.0, '#080611');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
     // 落日热点：与着色器中的太阳方位保持一致
     ctx.globalCompositeOperation = 'lighter';
     let g = ctx.createRadialGradient(303, 229, 0, 303, 229, 270);
-    g.addColorStop(0, 'rgba(255,159,92,0.62)');
-    g.addColorStop(0.35, 'rgba(255,116,72,0.26)');
-    g.addColorStop(1, 'rgba(255,80,60,0)');
+    g.addColorStop(0, 'rgba(255,159,92,0.68)');
+    g.addColorStop(0.35, 'rgba(255,116,86,0.3)');
+    g.addColorStop(1, 'rgba(255,80,80,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
 
@@ -268,9 +268,9 @@ export function createEnvironmentTexture(themeId = 'dusk') {
     ctx.translate(303, 246);
     ctx.scale(4.8, 0.34);
     g = ctx.createRadialGradient(0, 0, 0, 0, 0, 140);
-    g.addColorStop(0, 'rgba(255,184,126,0.58)');
-    g.addColorStop(0.4, 'rgba(255,108,92,0.2)');
-    g.addColorStop(1, 'rgba(255,90,100,0)');
+    g.addColorStop(0, 'rgba(255,184,126,0.62)');
+    g.addColorStop(0.4, 'rgba(255,108,110,0.24)');
+    g.addColorStop(1, 'rgba(255,90,120,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(0, 0, 140, 0, Math.PI * 2);
@@ -279,9 +279,9 @@ export function createEnvironmentTexture(themeId = 'dusk') {
 
     // 冷色天光补光区
     g = ctx.createRadialGradient(760, 112, 0, 760, 112, 250);
-    g.addColorStop(0, 'rgba(96,156,232,0.38)');
-    g.addColorStop(0.5, 'rgba(70,122,206,0.17)');
-    g.addColorStop(1, 'rgba(50,100,180,0)');
+    g.addColorStop(0, 'rgba(96,138,255,0.40)');
+    g.addColorStop(0.5, 'rgba(106,86,255,0.17)');
+    g.addColorStop(1, 'rgba(80,70,200,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
 
