@@ -1,9 +1,6 @@
 /**
- * VESPER · ENVIRONMENT PRESETS
- * Each preset drives the sky shader, lights, fog, road material, terrain palette,
- * city/neon intensity, weather particles and UI accent together.
- * Colours in `theme` ending with "#" are interpolated as THREE.Color values;
- * sunDir/fillDir are vectors; `weather*` values scale the particle systems.
+ * VESPER · ENVIRONMENT PRESETS — GOLDEN COAST / NEON RAIN
+ * Theme colours are interpolated by the environment engine on switch.
  */
 export const SCENE_PRESETS = {
   dusk: {
@@ -27,27 +24,6 @@ export const SCENE_PRESETS = {
       weatherRain: 0, weatherSnow: 0, weatherMist: 0, weatherSpray: 1, weatherDust: 1, cloudSea: 0,
     },
   },
-  mist: {
-    id: 'mist', order: '02', name: '樱花公路', en: 'SAKURA PASS',
-    desc: '春日海湾公路 · 成片粉白樱花 · 冷青海天与露水湿路',
-    copy: { subtitle: '樱吹雪', series: 'SAKURA PASS · SPRING COAST', lead: '海风沿着弯道穿过花枝，粉色花瓣落满肩头，<br class="desktop-br" />在樱花盛开的地方，把春天甩在身后。', time: '10:26', timeLabel: '春日花信', timeEn: 'SPRING BLOOM' },
-    ui: { primary: '#8edfe3', primarySoft: '#d3f8f5', secondary: '#d9eff4', secondarySoft: '#f4fcff', primaryRgb: '142, 223, 227', secondaryRgb: '217, 239, 244' },
-    theme: {
-      exposure: 0.98,
-      skyTop: '#4c7f9d', skyMid: '#7daabd', skyRose: '#bed1d4', skyHorizon: '#f3d8cc', skyGround: '#6f8c8e', skyGlow: '#ffe5c9', skySun: '#fff4df',
-      cloudLit: '#ffe9df', cloudShade: '#8298b0', cloudAmount: 0.76, sunVisibility: 0.42, starOpacity: 0,
-      hemiSky: '#b3d9ea', hemiGround: '#5c7169', hemiIntensity: 0.94,
-      sunColor: '#ffe3bd', sunIntensity: 2.25, sunDir: [0.3, 0.23, -1],
-      fillColor: '#8ab6ca', fillIntensity: 0.76, fillDir: [0.62, 0.42, 1],
-      fogColor: '#b5cacd', fogNear: 45, fogFar: 610, environmentIntensity: 0.98,
-      roadRoughness: 0.48, roadMetalness: 0.14, roadClearcoat: 0.64, roadClearcoatRoughness: 0.16, roadEnvMapIntensity: 0.98, roadColor: '#c6d3d4',
-      roadMode: 'asphalt', environmentKey: 'mist', terrainKey: 'mist', mountainFog: 1,
-      guardTint: '#d5dedb', kerbTint: '#e2ded7', vegetationTint: '#f1d0d8', billboardTint: '#9eafb2', billboardBrightness: 0.9,
-      cityEmission: 0.045, cityColor: '#96a4a6', cityEmissiveColor: '#fff0dd', neonOpacity: 0,
-      mountainTint: '#c8d6dd',
-      weatherRain: 0, weatherSnow: 0, weatherMist: 0.24, weatherSpray: 0.5, weatherDust: 0.7, cloudSea: 0,
-    },
-  },
   rain: {
     id: 'rain', order: '03', name: '雨夜都市', en: 'NEON RAIN',
     desc: '深蓝黑雨夜 · 霓虹青与品红 · 镜面街道与城市光污染',
@@ -67,48 +43,6 @@ export const SCENE_PRESETS = {
       cityEmission: 1.16, cityColor: '#7584b5', cityEmissiveColor: '#c1bfff', neonOpacity: 1,
       mountainTint: '#9aa6c4',
       weatherRain: 1, weatherSnow: 0, weatherMist: 0, weatherSpray: 1.9, weatherDust: 0, cloudSea: 0,
-    },
-  },
-  snow: {
-    id: 'snow', order: '04', name: '雪境公路', en: 'GLACIER RUN',
-    desc: '灰白低云 · 冰蓝雪雾 · 积雪冰面与冷冽漫射光',
-    copy: { subtitle: '雪境冰川', series: 'GLACIER RUN · WHITE SILENCE', lead: '在低云与冰川之间，世界安静下来，<br class="desktop-br" />只剩轮胎碾过积雪的声响。', time: '14:20', timeLabel: '低云雪境', timeEn: 'GLACIER LIGHT' },
-    ui: { primary: '#8bd8ff', primarySoft: '#d2f1ff', secondary: '#dcecf8', secondarySoft: '#ffffff', primaryRgb: '139, 216, 255', secondaryRgb: '220, 236, 248' },
-    theme: {
-      exposure: 0.98,
-      skyTop: '#8093a2', skyMid: '#a2b1bc', skyRose: '#c7d1d8', skyHorizon: '#e4e9ea', skyGround: '#aebbc5', skyGlow: '#edf4fa', skySun: '#f5f9ff',
-      cloudLit: '#e7edf2', cloudShade: '#8596a4', cloudAmount: 0.98, sunVisibility: 0, starOpacity: 0,
-      hemiSky: '#d9e8f2', hemiGround: '#687d8e', hemiIntensity: 0.93,
-      sunColor: '#dceaf6', sunIntensity: 1.38, sunDir: [0.24, 0.4, -1],
-      fillColor: '#a3c9e5', fillIntensity: 0.68, fillDir: [0.62, 0.45, 1],
-      fogColor: '#c2ced8', fogNear: 26, fogFar: 430, environmentIntensity: 0.86,
-      roadRoughness: 0.9, roadMetalness: 0.02, roadClearcoat: 0.16, roadClearcoatRoughness: 0.46, roadEnvMapIntensity: 0.44, roadColor: '#e7eff6',
-      roadMode: 'snow', environmentKey: 'snow', terrainKey: 'snow', mountainFog: 1,
-      guardTint: '#c7d5df', kerbTint: '#c2d0da', vegetationTint: '#b5cbdc', billboardTint: '#97a5b0', billboardBrightness: 0.9,
-      cityEmission: 0.035, cityColor: '#8e9eaa', cityEmissiveColor: '#e8f4ff', neonOpacity: 0,
-      mountainTint: '#6d7c89',
-      weatherRain: 0, weatherSnow: 1, weatherMist: 0.18, weatherSpray: 1.7, weatherDust: 1.25, cloudSea: 1,
-    },
-  },
-  volcano: {
-    id: 'volcano', order: '05', name: '雪顶火山', en: 'EMBER OVERLOOK',
-    desc: '高山观景台 · 雪顶火山 · 火烧云与金色侧逆光',
-    copy: { subtitle: '炽金余晖', series: 'EMBER OVERLOOK · GOLDEN HOUR', lead: '在碎石观景台停下脚步，看余晖点燃雪顶，<br class="desktop-br" />把整座山谷收进后视镜。', time: '17:46', timeLabel: '火山暮光', timeEn: 'ALPINE EMBER' },
-    ui: { primary: '#7edff3', primarySoft: '#c6f5ff', secondary: '#d7edf8', secondarySoft: '#f2fbff', primaryRgb: '126, 223, 243', secondaryRgb: '215, 237, 248' },
-    theme: {
-      exposure: 1.02,
-      skyTop: '#172944', skyMid: '#435c79', skyRose: '#ad7070', skyHorizon: '#ffb665', skyGround: '#4b2d2c', skyGlow: '#ff8c4e', skySun: '#fff2d1',
-      cloudLit: '#ffc27d', cloudShade: '#70475a', cloudAmount: 0.92, sunVisibility: 1, starOpacity: 0,
-      hemiSky: '#9bb7dc', hemiGround: '#4a2c24', hemiIntensity: 0.8,
-      sunColor: '#ffb766', sunIntensity: 3.7, sunDir: [0.24, 0.2, -1],
-      fillColor: '#637da6', fillIntensity: 0.74, fillDir: [0.62, 0.42, 1],
-      fogColor: '#956b64', fogNear: 120, fogFar: 1020, environmentIntensity: 1.0,
-      roadRoughness: 0.56, roadMetalness: 0.16, roadClearcoat: 0.72, roadClearcoatRoughness: 0.13, roadEnvMapIntensity: 1.24, roadColor: '#c4b8ad',
-      roadMode: 'asphalt', environmentKey: 'dusk', terrainKey: 'volcano', mountainFog: 0,
-      guardTint: '#d7c8b8', kerbTint: '#d7c8a9', vegetationTint: '#c5b79f', billboardTint: '#8f8b84', billboardBrightness: 0.78,
-      cityEmission: 0, cityColor: '#5c5560', cityEmissiveColor: '#ffd6a2', neonOpacity: 0,
-      mountainTint: '#b9998b',
-      weatherRain: 0, weatherSnow: 0, weatherMist: 0.12, weatherSpray: 0.3, weatherDust: 1.45, cloudSea: 0.12,
     },
   },
 };

@@ -14,7 +14,7 @@ export const CAR_MODELS = [
     desc: '恰到好处的动力与灵巧底盘，任何弯道都愿意倾听你的方向盘。',
     paint: 0x0a3b78,
     paintName: '午夜蓝金属漆',
-    accent: 0xff6a1c,
+    accent: 0x5edbe8,
     number: '07',
     stats: { speed: 82, accel: 80, handling: 82, nitro: 78 },
     physics: {
@@ -56,9 +56,9 @@ export const CAR_MODELS = [
     cn: '夜隼 RS',
     klass: '操控型 · 短轴距',
     desc: '轻盈、敏锐、短小精悍。在连续弯里像夜色一样贴着弯心滑过。',
-    paint: 0x15293f,
-    paintName: '钨钢蓝金属漆',
-    accent: 0xff6a1c,
+    paint: 0x2b4255,
+    paintName: '钛灰蓝金属漆',
+    accent: 0xc8d2dc,
     number: '33',
     stats: { speed: 72, accel: 92, handling: 95, nitro: 72 },
     physics: {

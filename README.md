@@ -42,17 +42,14 @@ pnpm preview    # 预览构建结果 http://127.0.0.1:4173（同样代理 /api�
 | 预设 | 光照与天空 | 路面与天气 | UI 高亮 |
 | --- | --- | --- | --- |
 | `dusk` 暮色海岸 | 低角度暖橙落日、体积积云、暖天光与冷补光 | 微湿清漆沥青、金色反射、海岸高楼华灯 | 冷青 + 冰白 |
-| `mist` 樱花公路 | 春日冷青海天、粉白樱花成片、柔和晨光 | 露水微湿路面、花粉飘散、路旁樱花云冠 | 冷青 + 冰白 |
 | `rain` 雨夜都市 | 深蓝黑夜空、近景高密度亮窗楼群、霓虹灯牌、街灯与斑马线 | 镜面湿路反射、青/品红霓虹倒影、1300 条雨丝、加强水雾 | 冷青 + 冰白 |
-| `snow` 雪境公路 | 灰白低云、阴天冷漫射、地平线云海 | 程序化积雪/冰面材质、低反射、1750 片飘雪、冰蓝轮胎雪雾 | 冷青 + 冰白 |
-| `volcano` 雪顶火山 | 金色侧逆光火烧云、高山雪顶火山与火山灰雪线 | 微湿山路、碎石暖反射、轻度山岚 | 冷青 + 冰白 |
 
 <table>
-<tr><td align="center"><b>晨雾山路 · MISTY PASS</b></td><td align="center"><b>雨夜都市 · NEON RAIN</b></td></tr>
-<tr><td><img src="docs/screenshots/nightfall-mist.jpg" alt="晨雾山路" /></td><td><img src="docs/screenshots/nightfall-rain.jpg" alt="雨夜都市" /></td></tr>
-<tr><td align="center"><b>雪境公路 · GLACIER RUN</b></td><td align="center"><b>暮色海岸 · GOLDEN COAST</b></td></tr>
-<tr><td><img src="docs/screenshots/nightfall-snow.jpg" alt="雪境公路" /></td><td><img src="docs/screenshots/nightfall-race.jpg" alt="暮色海岸" /></td></tr>
+<tr><td align="center"><b>暮色海岸 · GOLDEN COAST</b></td><td align="center"><b>雨夜都市 · NEON RAIN</b></td></tr>
+<tr><td><img src="docs/screenshots/nightfall-menu.jpg" alt="暮色海岸" /></td><td><img src="docs/screenshots/nightfall-rain.jpg" alt="雨夜都市" /></td></tr>
 </table>
+
+车型视觉差异：**STRATOS GT** 为午夜蓝珠光漆、青色细节、低尾翼的均衡 GT；**SOLARIS R** 为曜石黑长轴宽体、橙色贯穿侧刃、碳纤维背鳍与加高尾翼的极速型；**NOCTIS RS** 为钛灰蓝短轴宽体、车顶进气口、双引擎盖散热口、前风刀与银色饰线的操控型。三车分别拥有独立比例、清漆/金属参数、尺寸与空力部件。
 
 ## 在线功能
 
@@ -159,9 +156,9 @@ frontend/
       ├─ effects.js           轮胎烟、扬尘、碰撞火花 GPU 点精灵
       ├─ pickups.js           金币/氮气罐布局、动画、碰撞拾取与每圈刷新
       ├─ postfx.js            HDR EffectComposer：真实深度景深、径向速度模糊、Bloom、自适应画质
-      ├─ scenePresets.js      dusk/mist/rain/snow/volcano 五套光照、天空、路面、天气与 UI 色彩数据
+      ├─ scenePresets.js      dusk/rain 两套光照、天空、路面、天气与 UI 色彩数据
       ├─ weather.js           世界空间雨丝、飘雪、体积薄雾与粒子权重交叉淡入
-      ├─ worldExtras.js       雨夜近景楼群/路灯/斑马线、樱花树、雪顶火山与云海
+      ├─ worldExtras.js       雨夜近景楼群、街灯与斑马线
       ├─ audio.js             纯 WebAudio 合成引擎声与音效
       └─ textures.js          Canvas 生成的沥青、环境贴图、广告牌、号码贴
 ```

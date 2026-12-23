@@ -96,6 +96,8 @@ export function createWorldExtras(scene, track, terrainHeightAt) {
     }
   }
   scene.add(zebraGroup);
+  // Only Golden Coast and Neon Rain remain; the former snow/sakura/volcano kits are retired.
+  return { city: { blocks, cityMat, streetGroup, zebraGroup } };
 
   // ── Sakura road: organic cloud-pruned cherry crowns (deep pink, not cartoon) ──
   const sakuraGroup = new THREE.Group(); sakuraGroup.name = 'sakura-grove'; sakuraGroup.visible = false;

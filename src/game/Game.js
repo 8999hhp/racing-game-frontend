@@ -92,7 +92,7 @@ export class Game {
     this.ais = RIVALS.map((rival, index) => {
       const model = CAR_MODELS.find((m) => m.id === rival.model);
       const vis = createCar({
-        paint: rival.paint, accent: rival.accent, number: rival.number, name: rival.name,
+        paint: rival.paint, accent: rival.accent, number: rival.number, name: rival.name, variant: rival.model,
       });
       vis.root.visible = false;
       this.scene.add(vis.root);
@@ -196,7 +196,7 @@ export class Game {
       this.scene.remove(this.playerCar.root);
       if (this.playerCar.spot) this.playerCar.root.remove(this.playerCar.spot);
     }
-    const car = createCar({ paint: spec.paint, accent: spec.accent, number: spec.number, name: spec.name });
+    const car = createCar({ paint: spec.paint, accent: spec.accent, number: spec.number, name: spec.name, variant: spec.id });
     this.scene.add(car.root);
     // 玩家车头灯：真实 SpotLight 在黄昏路面上投下一片暖光
     const spot = new THREE.SpotLight(0xffe7bf, 62, 62, 0.52, 0.7, 1.45);
@@ -525,8 +525,9 @@ export class Game {
       for (const car of [this.playerCar, ...this.ais.map((a) => a.vis)]) {
         const m = car?.paintMat;
         if (!m) continue;
-        m.clearcoatRoughness = id === 'rain' ? 0.012 : id === 'snow' ? 0.052 : 0.028;
-        m.roughness = id === 'rain' ? 0.145 : id === 'snow' ? 0.235 : 0.2;
+        const wet = id === 'rain';
+        m.clearcoatRoughness = wet ? Math.min(0.016, m.userData.baseClearcoatRoughness ?? 0.025) : (m.userData.baseClearcoatRoughness ?? 0.03);
+        m.roughness = wet ? Math.min(0.15, m.userData.baseRoughness ?? 0.2) : (m.userData.baseRoughness ?? 0.2);
         m.needsUpdate = true;
       }
     }

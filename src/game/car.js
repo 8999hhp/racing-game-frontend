@@ -12,6 +12,12 @@ const WHEEL_RADIUS = 0.375;
 const FRONT_Z = 1.40;
 const REAR_Z = -1.38;
 const TRACK_X = 0.92;
+/** Distinct silhouette / finish packages for the three player supercars. */
+const VARIANT_KITS = {
+  stratos: { scale: [1, 1, 1], metalness: 0.72, roughness: 0.21, clearcoatRoughness: 0.03, env: 1.38, iridescence: 0.28 },
+  solaris: { scale: [1.035, 0.975, 1.1], metalness: 0.86, roughness: 0.155, clearcoatRoughness: 0.014, env: 1.58, iridescence: 0.05 },
+  noctis: { scale: [1.085, 0.985, 0.925], metalness: 0.64, roughness: 0.25, clearcoatRoughness: 0.04, env: 1.26, iridescence: 0.14 },
+};
 
 function bodyGeometry() {
   const s = new THREE.Shape();
@@ -159,15 +165,19 @@ function addMesh(parent, geo, mat, cast = true, receive = false) {
  */
 export function createCar(spec) {
   const S = getShared();
+  const variant = VARIANT_KITS[spec.variant] ? spec.variant : 'stratos';
+  const kit = VARIANT_KITS[variant];
   const root = new THREE.Group();
   root.name = spec.name || 'car';
   const body = new THREE.Group();
   root.add(body);
 
   const paintMat = new THREE.MeshPhysicalMaterial({
-    color: spec.paint, metalness: 0.72, roughness: 0.2, clearcoat: 1.0, clearcoatRoughness: 0.026,
-    envMapIntensity: 1.38, ior: 1.5, specularIntensity: 1.0,
+    color: spec.paint, metalness: kit.metalness, roughness: kit.roughness, clearcoat: 1.0, clearcoatRoughness: kit.clearcoatRoughness,
+    envMapIntensity: kit.env, ior: 1.5, specularIntensity: 1.0, iridescence: kit.iridescence, iridescenceIOR: 1.32,
   });
+  paintMat.userData.baseRoughness = kit.roughness;
+  paintMat.userData.baseClearcoatRoughness = kit.clearcoatRoughness;
   const accentMat = new THREE.MeshStandardMaterial({
     color: spec.accent, roughness: 0.34, metalness: 0.55, envMapIntensity: 1.05,
   });
@@ -317,6 +327,38 @@ export function createCar(spec) {
   }
 
   // —— 灯组 ——
+  // ── Variant-specific aero / body language ────────────────────────────────
+  if (variant === 'solaris') {
+    // Long-legged GT: sharp carbon dorsal fin and full-length ember side blade.
+    const fin = addMesh(body, new THREE.BoxGeometry(0.095, 0.34, 0.78), S.carbon, true, false);
+    fin.position.set(0, 1.285, -0.9); fin.rotation.x = -0.17;
+    for (const sx of [-1, 1]) {
+      const blade = addMesh(body, new THREE.BoxGeometry(0.016, 0.052, 2.62), accentPhys, false, false);
+      blade.position.set(sx * 1.078, 0.46, 0.06);
+      const plate = addMesh(body, new THREE.BoxGeometry(0.075, 0.34, 0.56), S.carbon, false, false);
+      plate.position.set(sx * 1.072, 1.165, -2.125); plate.rotation.x = -0.105;
+      const pin = addMesh(body, new THREE.BoxGeometry(0.082, 0.035, 0.52), accentMat, false, false);
+      pin.position.set(sx * 1.078, 1.3, -2.145); pin.rotation.x = -0.105;
+    }
+  } else if (variant === 'noctis') {
+    // Short-wheelbase time-attack: roof scoop, twin bonnet vents and front canards.
+    const scoop = addMesh(body, new THREE.BoxGeometry(0.55, 0.15, 0.78), S.carbon, true, false);
+    scoop.position.set(0, 1.26, -0.36);
+    const lip = addMesh(body, new THREE.BoxGeometry(0.42, 0.028, 0.06), accentPhys, false, false);
+    lip.position.set(0, 1.267, 0.038);
+    const scoopInner = addMesh(body, new THREE.BoxGeometry(0.4, 0.05, 0.1), S.well, false, false);
+    scoopInner.position.set(0, 1.285, 0.07);
+    for (const sx of [-1, 1]) {
+      const vent = addMesh(body, new THREE.BoxGeometry(0.29, 0.022, 0.52), S.carbon, false, false);
+      vent.position.set(sx * 0.34, 0.885, 1.46); vent.rotation.x = -0.12;
+      for (const [yy, zz] of [[0.205, 2.02], [0.275, 2.105]]) {
+        const canard = addMesh(body, new THREE.BoxGeometry(0.42, 0.032, 0.2), S.carbon, false, false);
+        canard.position.set(sx * 0.95, yy, zz); canard.rotation.y = sx * -0.18; canard.rotation.z = sx * -0.08;
+      }
+    }
+  }
+
+  root.scale.set(kit.scale[0], kit.scale[1], kit.scale[2]);
   const tailMat = new THREE.MeshStandardMaterial({
     color: 0x2b0306, emissive: 0xff1408, emissiveIntensity: 1.08, roughness: 0.32, metalness: 0.1, toneMapped: false,
   });

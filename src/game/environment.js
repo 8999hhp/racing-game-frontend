@@ -1269,11 +1269,7 @@ export function createEnvironment(scene, track, renderer) {
     extras.city.blocks.visible = id === 'rain';
     extras.city.streetGroup.visible = id === 'rain';
     extras.city.zebraGroup.visible = id === 'rain';
-    extras.sakura.visible = id === 'mist';
-    extras.volcano.visible = id === 'volcano';
     city.buildings.visible = id !== 'volcano';
-    extras.cloudSea.visible = id === 'snow';
-    if (palmTrunks && palmLeaves) palmTrunks.visible = palmLeaves.visible = id !== 'mist';
   }
 
   const PALETTES = {
@@ -1318,7 +1314,6 @@ export function createEnvironment(scene, track, renderer) {
     for (const m of mountainRings) m.material.color.copy(r.mountainTint);
     for (const bm of boardMats) { bm.color.copy(r.billboardTint).multiplyScalar(r.billboardBrightness); }
     for (const nm of neonDistrict.mats) nm.opacity = r.neonOpacity * .92;
-    extras.cloudSeaMat.opacity = (r.cloudSea || 0) * .42;
     extras.city.cityMat.emissiveIntensity = targetId === 'rain' ? 1.35 : 0;
     void targetId;
   }
@@ -1370,7 +1365,6 @@ export function createEnvironment(scene, track, renderer) {
     fillLight.position.copy(focus).addScaledVector(currentFillDir, 120);
     fillLight.target.position.copy(focus);
     fillLight.target.updateMatrixWorld();
-    if (extras.cloudSea.visible) extras.cloudSea.rotation.y += dt * .006;
   }
 
   return {
