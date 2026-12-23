@@ -52,6 +52,44 @@ export function createAsphaltTexture() {
   return tex;
 }
 
+/**
+ * 微湿路面的粗糙度分布：大面积半湿沥青 + 不规则积水斑块。
+ * 暗部（低粗糙度）会出现清晰天空倒影，高粗糙度区域保留轮胎抓地感。
+ */
+export function createWetRoughnessTexture() {
+  const size = 512;
+  const tex = makeCanvasTexture(size, size, (ctx) => {
+    const img = ctx.createImageData(size, size);
+    let seed = 80421;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    // tileable value noise
+    const grid = 64, vals = new Float32Array(grid * grid);
+    for (let i = 0; i < vals.length; i++) vals[i] = rnd();
+    const noise = (x, y) => {
+      const fx = x * grid, fy = y * grid;
+      const xi = Math.floor(fx), yi = Math.floor(fy);
+      const tx = fx - xi, ty = fy - yi, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      const at = (a, b) => vals[((b % grid + grid) % grid) * grid + ((a % grid + grid) % grid)];
+      return (at(xi, yi) * (1 - sx) + at(xi + 1, yi) * sx) * (1 - sy) + (at(xi, yi + 1) * (1 - sx) + at(xi + 1, yi + 1) * sx) * sy;
+    };
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const u = x / size, v = y / size;
+      const broad = noise(u * 2.1, v * 2.1) * 0.64 + noise(u * 5.3 + 0.31, v * 5.3 + 0.71) * 0.28 + noise(u * 13.0, v * 13.0) * 0.08;
+      // elongated, soft-edged puddles where the value is high
+      const streaks = noise(u * 3.2 + v * 0.8 + 0.4, v * 8.2) * 0.55 + broad * 0.45;
+      const puddle = Math.max(0, streaks - 0.61) / 0.39;
+      const rough = 0.28 + broad * 0.54 - Math.pow(puddle, 0.65) * 0.31;
+      const g = Math.round(Math.max(0.06, Math.min(0.97, rough)) * 255);
+      const i = (y * size + x) * 4;
+      img.data[i] = g; img.data[i + 1] = g; img.data[i + 2] = g; img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }, false);
+  tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 /** 用于尾灯、进气口等处的柔和辉光 Sprite。 */
 export function createGlowTexture() {
   return makeCanvasTexture(128, 128, (ctx, w, h) => {
@@ -85,25 +123,26 @@ export function createEnvironmentTexture() {
   const W = 1024, H = 512;
   const tex = makeCanvasTexture(W, H, (ctx) => {
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0.0, '#050516');
-    sky.addColorStop(0.2, '#111034');
-    sky.addColorStop(0.36, '#32216a');
-    sky.addColorStop(0.44, '#843b82');
-    sky.addColorStop(0.488, '#ff8269');
-    sky.addColorStop(0.5, '#ffc08c');
-    sky.addColorStop(0.512, '#e36d84');
-    sky.addColorStop(0.56, '#74366f');
-    sky.addColorStop(0.68, '#271638');
-    sky.addColorStop(1.0, '#080611');
+    sky.addColorStop(0.0, '#030511');
+    sky.addColorStop(0.2, '#0b132a');
+    sky.addColorStop(0.36, '#222345');
+    sky.addColorStop(0.43, '#493955');
+    sky.addColorStop(0.474, '#96554e');
+    sky.addColorStop(0.492, '#f18a52');
+    sky.addColorStop(0.5, '#ffd095');
+    sky.addColorStop(0.512, '#bf614a');
+    sky.addColorStop(0.555, '#5f3443');
+    sky.addColorStop(0.67, '#202239');
+    sky.addColorStop(1.0, '#060912');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
     // 落日热点：与着色器中的太阳方位保持一致
     ctx.globalCompositeOperation = 'lighter';
     let g = ctx.createRadialGradient(303, 229, 0, 303, 229, 270);
-    g.addColorStop(0, 'rgba(255,159,92,0.68)');
-    g.addColorStop(0.35, 'rgba(255,116,86,0.3)');
-    g.addColorStop(1, 'rgba(255,80,80,0)');
+    g.addColorStop(0, 'rgba(255,159,92,0.62)');
+    g.addColorStop(0.35, 'rgba(255,116,72,0.26)');
+    g.addColorStop(1, 'rgba(255,80,60,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
 
@@ -120,9 +159,9 @@ export function createEnvironmentTexture() {
     ctx.translate(303, 246);
     ctx.scale(4.8, 0.34);
     g = ctx.createRadialGradient(0, 0, 0, 0, 0, 140);
-    g.addColorStop(0, 'rgba(255,184,126,0.62)');
-    g.addColorStop(0.4, 'rgba(255,108,110,0.24)');
-    g.addColorStop(1, 'rgba(255,90,120,0)');
+    g.addColorStop(0, 'rgba(255,184,126,0.58)');
+    g.addColorStop(0.4, 'rgba(255,108,92,0.2)');
+    g.addColorStop(1, 'rgba(255,90,100,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(0, 0, 140, 0, Math.PI * 2);
@@ -131,9 +170,9 @@ export function createEnvironmentTexture() {
 
     // 冷色天光补光区
     g = ctx.createRadialGradient(760, 112, 0, 760, 112, 250);
-    g.addColorStop(0, 'rgba(96,138,255,0.40)');
-    g.addColorStop(0.5, 'rgba(106,86,255,0.17)');
-    g.addColorStop(1, 'rgba(80,70,200,0)');
+    g.addColorStop(0, 'rgba(96,156,232,0.38)');
+    g.addColorStop(0.5, 'rgba(70,122,206,0.17)');
+    g.addColorStop(1, 'rgba(50,100,180,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
 

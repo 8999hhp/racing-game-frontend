@@ -12,9 +12,9 @@ export const CAR_MODELS = [
     cn: '天穹 GT',
     klass: '均衡型 · 后驱',
     desc: '恰到好处的动力与灵巧底盘，任何弯道都愿意倾听你的方向盘。',
-    paint: 0x00efb5,
-    paintName: '极光青',
-    accent: 0xd7ff3f,
+    paint: 0x0a3b78,
+    paintName: '午夜蓝金属漆',
+    accent: 0xff6a1c,
     number: '07',
     stats: { speed: 82, accel: 80, handling: 82, nitro: 78 },
     physics: {
@@ -34,9 +34,9 @@ export const CAR_MODELS = [
     cn: '日冕 R',
     klass: '极速型 · 长轴距',
     desc: '为长直道而生的掠日者。更狂暴的极速，代价是弯前要多留一点耐心。',
-    paint: 0xff7a16,
-    paintName: '熔岩橙',
-    accent: 0xfff2d8,
+    paint: 0x0b0e13,
+    paintName: '曜石黑金属漆',
+    accent: 0xff6a1c,
     number: '12',
     stats: { speed: 95, accel: 74, handling: 69, nitro: 86 },
     physics: {
@@ -56,9 +56,9 @@ export const CAR_MODELS = [
     cn: '夜隼 RS',
     klass: '操控型 · 短轴距',
     desc: '轻盈、敏锐、短小精悍。在连续弯里像夜色一样贴着弯心滑过。',
-    paint: 0x8455ff,
-    paintName: '暮霭紫',
-    accent: 0x39f4ff,
+    paint: 0x15293f,
+    paintName: '钨钢蓝金属漆',
+    accent: 0xff6a1c,
     number: '33',
     stats: { speed: 72, accel: 92, handling: 95, nitro: 72 },
     physics: {
@@ -76,11 +76,11 @@ export const CAR_MODELS = [
 
 /** 对手车队：使用同一车体，不同涂装与号码。 */
 export const RIVALS = [
-  { name: 'K. RHEA', short: 'RHEA', country: 'ITA', model: 'solaris', paint: 0xff3558, accent: 0xffe9dc, number: '21', skill: 0.965 },
-  { name: 'M. DANTE', short: 'DANTE', country: 'ESP', model: 'stratos', paint: 0xffd340, accent: 0x181820, number: '09', skill: 0.948 },
-  { name: 'A. SOL', short: 'SOL', country: 'BRA', model: 'stratos', paint: 0x2f7bff, accent: 0xf4f1e6, number: '44', skill: 0.93 },
-  { name: 'J. VANTA', short: 'VANTA', country: 'JPN', model: 'noctis', paint: 0xf1e8dc, accent: 0xff4b35, number: '05', skill: 0.918 },
-  { name: 'E. NYX', short: 'NYX', country: 'NOR', model: 'solaris', paint: 0xb44cff, accent: 0xd7ff3f, number: '64', skill: 0.90 },
+  { name: 'K. RHEA', short: 'RHEA', country: 'ITA', model: 'solaris', paint: 0x571a21, accent: 0xff6a1c, number: '21', skill: 0.965 },
+  { name: 'M. DANTE', short: 'DANTE', country: 'ESP', model: 'stratos', paint: 0x7b7f86, accent: 0xff6a1c, number: '09', skill: 0.948 },
+  { name: 'A. SOL', short: 'SOL', country: 'BRA', model: 'stratos', paint: 0x142b3c, accent: 0xff6a1c, number: '44', skill: 0.93 },
+  { name: 'J. VANTA', short: 'VANTA', country: 'JPN', model: 'noctis', paint: 0xa9a59b, accent: 0xff6a1c, number: '05', skill: 0.918 },
+  { name: 'E. NYX', short: 'NYX', country: 'NOR', model: 'solaris', paint: 0x23282e, accent: 0xff6a1c, number: '64', skill: 0.90 },
 ];
 
 export const DIFFICULTIES = {

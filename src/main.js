@@ -2,6 +2,7 @@ import './styles.css';
 import './online.css';
 import './pickups.css';
 import './account.css';
+import './horizon.css';
 import { Game, formatTime } from './game/Game.js';
 import { CAR_MODELS, DIFFICULTIES, TOTAL_LAPS, ROAD_HALF } from './game/config.js';
 import { api, ApiError } from './api.js';
@@ -1351,6 +1352,11 @@ function wireEvents() {
   $('#btn-help-ok').addEventListener('click', () => { closeHelp(); game.audio.uiClick(); });
   helpModal.addEventListener('pointerdown', (e) => { if (e.target === helpModal) closeHelp(); });
   $('#btn-sound').addEventListener('click', toggleSound);
+  $('#btn-quality').addEventListener('click', () => {
+    if (!game) return;
+    game.audio.uiClick();
+    game.postfx.cycleQuality();
+  });
   $('#btn-pause-sound').addEventListener('click', toggleSound);
   $('#btn-pause').addEventListener('click', () => game.pause());
   $('#btn-resume').addEventListener('click', () => { game.audio.uiClick(); game.resume(); });
@@ -1429,6 +1435,15 @@ function boot() {
   }
   try {
     game = new Game(canvas, { onState, onCountdown, onFinish, onLapComplete, onToast, onImpact, onPickup, onFrame });
+    game.postfx.onQuality((nameKey, preset) => {
+      const btn = $('#btn-quality');
+      if (!btn) return;
+      const label = preset?.label || 'DIRECT';
+      btn.textContent = label;
+      btn.dataset.quality = nameKey;
+      btn.setAttribute('aria-label', `当前渲染画质 ${label}，点击切换`);
+      btn.title = `渲染画质：${label} · 点击切换（?quality=cinematic|high|balanced|performance|off 可固定）`;
+    });
   } catch (err) {
     console.error(err);
     showFatal('无法初始化 3D 渲染。请确认浏览器已开启硬件加速并支持 WebGL 2，然后刷新页面重试。');

@@ -9,6 +9,7 @@ import { createCar } from './car.js';
 import { Effects } from './effects.js';
 import { RaceAudio } from './audio.js';
 import { PickupManager } from './pickups.js';
+import { CinematicPipeline } from './postfx.js';
 
 const FIXED = 1 / 120;
 const SHOWROOM_S = 86;
@@ -72,6 +73,7 @@ export class Game {
     this.env = createEnvironment(this.scene, this.track, this.renderer);
     this.effects = new Effects(this.scene);
     this.pickups = new PickupManager(this.scene, this.track);
+    this.postfx = new CinematicPipeline(this.renderer, this.scene, this.camera);
 
     this.camPos = new THREE.Vector3();
     this.camLook = new THREE.Vector3();
@@ -107,7 +109,7 @@ export class Game {
     this.enterMenuMode(true);
     this.updateCamera(0, 0, true);
     this.env.update(this.camera, this.focus, this.visualTime);
-    this.renderer.render(this.scene, this.camera);
+    this.renderFrame(0);
     this.tick = this.tick.bind(this);
     this.raf = null;
   }
@@ -494,8 +496,20 @@ export class Game {
     }
     this.env.update(this.camera, this.focus, this.visualTime);
     this.updateAudio(dt);
-    this.renderer.render(this.scene, this.camera);
+    this.renderFrame(dt);
     this.cb.onFrame?.(dt, this);
+  }
+
+  /** 画面输出入口：景深/动态模糊/Bloom 统一走光学管线，关闭后回退直接渲染。 */
+  renderFrame(dt = 0) {
+    const p = this.player;
+    if (!p || !this.camera) return;
+    const speed = Math.hypot(p.vx || 0, p.vz || 0);
+    const ratio = speed / Math.max(1, p.cfg?.physics?.maxSpeed || 60);
+    const focusDistance = this.camera.position.distanceTo(this.focus);
+    this.postfx.render(dt, {
+      speedRatio: ratio, boosting: !!p.boosting && this.state === 'racing', state: this.state, focus: focusDistance,
+    });
   }
 
   updateCountdown(dt) {
@@ -1109,8 +1123,8 @@ export class Game {
     }
 
     const braking = this.state === 'racing' && (p.brake > 0.15 || p.handbrake);
-    car.tailMat.emissiveIntensity = braking ? 4.5 : 1.85;
-    for (const g of car.tailGlows) g.opacity = braking ? 0.62 : 0.3;
+    car.tailMat.emissiveIntensity = braking ? 3.1 : 1.08;
+    for (const g of car.tailGlows) g.opacity = braking ? 0.4 : 0.15;
 
     // 氮气尾焰
     const boosting = p.boosting && this.state === 'racing';
@@ -1153,6 +1167,26 @@ export class Game {
         this.effects.emitDust(rearX + rightX * side * 0.88, 0.12, rearZ + rightZ * side * 0.88, p.vx, p.vz);
       }
     }
+    // 双出排气尾流：收油时稀薄暖灰，氮气加速时电蓝雾焰随车尾高速拉长
+    if (speed > 1.2 && p.throttle > 0.12) {
+      const exX = p.x - fwdX * 2.3, exZ = p.z - fwdZ * 2.3;
+      const exRate = 5 + speed * 0.14 + (p.boosting ? 22 : 0);
+      this.exhaustAccum = (this.exhaustAccum || 0) + exRate * dt;
+      while (this.exhaustAccum >= 1) {
+        this.exhaustAccum -= 1;
+        const side = Math.random() < 0.5 ? -1 : 1;
+        this.effects.emitExhaust(exX + rightX * side * 0.43, 0.31, exZ + rightZ * side * 0.43, p.vx, p.vz, p.boosting);
+      }
+    } else this.exhaustAccum = 0;
+    // 微湿路面：高速时后轮卷起冷灰蓝水雾，与暖色扬尘形成冷暖层次
+    if (speed > 13) {
+      this.sprayAccum = (this.sprayAccum || 0) + (speed - 11) * 0.38 * dt * (p.boosting ? 1.35 : 1);
+      while (this.sprayAccum >= 1) {
+        this.sprayAccum -= 1;
+        const side = Math.random() < 0.5 ? -1 : 1;
+        this.effects.emitSpray(rearX + rightX * side * 0.86, 0.08, rearZ + rightZ * side * 0.86, p.vx, p.vz, p.boosting ? 1.22 : 1);
+      }
+    } else this.sprayAccum = 0;
     this.effects.update(dt);
   }
 
@@ -1311,8 +1345,7 @@ export class Game {
   // 尺寸与 HUD 数据
   // -------------------------------------------------------------------------
   resize(width, height) {
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, width < 820 ? 1.6 : 1.9));
-    this.renderer.setSize(width, height, false);
+    this.postfx.setSize(width, height);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.isPortrait = width / height < 0.82;

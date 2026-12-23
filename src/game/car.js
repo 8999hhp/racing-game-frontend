@@ -11,7 +11,7 @@ import { createGlowTexture, createNumberTexture } from './textures.js';
 const WHEEL_RADIUS = 0.375;
 const FRONT_Z = 1.40;
 const REAR_Z = -1.38;
-const TRACK_X = 0.875;
+const TRACK_X = 0.92;
 
 function bodyGeometry() {
   const s = new THREE.Shape();
@@ -43,11 +43,11 @@ function bodyGeometry() {
   s.closePath();
 
   const geo = new THREE.ExtrudeGeometry(s, {
-    depth: 1.80, steps: 1, curveSegments: 22,
-    bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.09, bevelSegments: 4,
+    depth: 1.96, steps: 1, curveSegments: 26,
+    bevelEnabled: true, bevelThickness: 0.105, bevelSize: 0.095, bevelSegments: 5,
   });
   geo.rotateY(-Math.PI / 2);
-  geo.translate(0.9, 0, 0);
+  geo.translate(0.98, 0, 0);
   // 合并重复顶点并重新计算法线，得到清漆车漆所需的柔和高光
   const merged = mergeVertices(geo, 1e-4);
   merged.computeVertexNormals();
@@ -107,20 +107,21 @@ function getShared() {
     roof: roofSpineGeometry(),
     glowTex: createGlowTexture(),
     rubber: new THREE.MeshStandardMaterial({ color: 0x0b0c12, roughness: 0.9, metalness: 0.02 }),
-    carbon: new THREE.MeshStandardMaterial({ color: 0x10121b, roughness: 0.38, metalness: 0.48, envMapIntensity: 0.95 }),
+    carbon: new THREE.MeshStandardMaterial({ color: 0x0b0d12, roughness: 0.36, metalness: 0.42, envMapIntensity: 1.05 }),
     glass: new THREE.MeshPhysicalMaterial({
-      color: 0x07101c, roughness: 0.055, metalness: 0.42, clearcoat: 1, clearcoatRoughness: 0.035,
-      envMapIntensity: 1.9,
+      color: 0x050a11, roughness: 0.045, metalness: 0.5, clearcoat: 1, clearcoatRoughness: 0.03,
+      envMapIntensity: 2.05, ior: 1.48,
     }),
     rimDark: new THREE.MeshStandardMaterial({ color: 0x1a1c27, roughness: 0.32, metalness: 0.9, envMapIntensity: 0.9, side: THREE.BackSide }),
+    // 深色拉丝锻造轮毂：用高明度金属反射勾出轮辐，而不是亮铬的卡通高光
     chrome: new THREE.MeshStandardMaterial({
-      color: 0xf5f1e6, roughness: 0.24, metalness: 0.72, envMapIntensity: 1.15, emissive: 0x24242c, emissiveIntensity: 0.55,
+      color: 0x555d69, roughness: 0.31, metalness: 0.94, envMapIntensity: 1.25, emissive: 0x10141c, emissiveIntensity: 0.26,
     }),
     brake: new THREE.MeshStandardMaterial({ color: 0x565a68, roughness: 0.42, metalness: 0.82, envMapIntensity: 0.8 }),
     well: new THREE.MeshStandardMaterial({ color: 0x07080d, roughness: 0.96, metalness: 0.0 }),
-    exhaust: new THREE.MeshStandardMaterial({ color: 0x4a4d5c, roughness: 0.24, metalness: 0.95, envMapIntensity: 1.0, side: THREE.DoubleSide }),
+    exhaust: new THREE.MeshStandardMaterial({ color: 0x4b515d, roughness: 0.24, metalness: 0.95, envMapIntensity: 1.35, side: THREE.DoubleSide }),
     headlight: new THREE.MeshStandardMaterial({
-      color: 0xffffff, emissive: 0xffedc8, emissiveIntensity: 4.2, roughness: 0.24, metalness: 0.0, toneMapped: true,
+      color: 0xffffff, emissive: 0xffe2ae, emissiveIntensity: 5.6, roughness: 0.2, metalness: 0.0, toneMapped: true,
     }),
     numberGeo: new THREE.PlaneGeometry(0.56, 0.56),
     // 空心胎环：让轮辐、刹车盘与卡钳通过轮口清晰可见
@@ -164,14 +165,14 @@ export function createCar(spec) {
   root.add(body);
 
   const paintMat = new THREE.MeshPhysicalMaterial({
-    color: spec.paint, metalness: 0.52, roughness: 0.26, clearcoat: 1.0, clearcoatRoughness: 0.055,
-    envMapIntensity: 1.35,
+    color: spec.paint, metalness: 0.72, roughness: 0.2, clearcoat: 1.0, clearcoatRoughness: 0.026,
+    envMapIntensity: 1.38, ior: 1.5, specularIntensity: 1.0,
   });
   const accentMat = new THREE.MeshStandardMaterial({
-    color: spec.accent, roughness: 0.36, metalness: 0.35, envMapIntensity: 0.8,
+    color: spec.accent, roughness: 0.34, metalness: 0.55, envMapIntensity: 1.05,
   });
   const accentPhys = new THREE.MeshPhysicalMaterial({
-    color: spec.accent, metalness: 0.55, roughness: 0.28, clearcoat: 0.9, clearcoatRoughness: 0.08, envMapIntensity: 1.05,
+    color: spec.accent, metalness: 0.62, roughness: 0.25, clearcoat: 0.9, clearcoatRoughness: 0.07, envMapIntensity: 1.2,
   });
 
   // —— 车身 ——
@@ -307,7 +308,7 @@ export function createCar(spec) {
 
   // —— 灯组 ——
   const tailMat = new THREE.MeshStandardMaterial({
-    color: 0x2b0306, emissive: 0xff1a0c, emissiveIntensity: 1.7, roughness: 0.32, metalness: 0.1, toneMapped: false,
+    color: 0x2b0306, emissive: 0xff1408, emissiveIntensity: 1.08, roughness: 0.32, metalness: 0.1, toneMapped: false,
   });
   const drlMat = new THREE.MeshStandardMaterial({
     color: 0x06131b, emissive: 0x34e9ff, emissiveIntensity: 2.4, roughness: 0.3, metalness: 0.1,
@@ -346,13 +347,13 @@ export function createCar(spec) {
       slash.position.set(sx * 0.795, 0.70, -2.37);
       slash.rotation.z = sx * 0.2;
       const haloMat = new THREE.SpriteMaterial({
-        map: S.glowTex, color: 0xff2410, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending,
+        map: S.glowTex, color: 0xff2410, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending,
         depthWrite: false, toneMapped: false, fog: false,
       });
       const halo = new THREE.Sprite(haloMat);
       halo.position.set(sx * 0.64, 0.77, -2.435);
       halo.scale.set(1.35, 0.9, 1);
-      halo.userData.baseOpacity = 0.3;
+      halo.userData.baseOpacity = 0.15;
       body.add(halo);
       if (!root.userData.tailGlows) root.userData.tailGlows = [];
       root.userData.tailGlows.push(haloMat);
@@ -361,7 +362,7 @@ export function createCar(spec) {
 
   // —— 轮毂与轮胎 ——
   const wheels = [];
-  const caliperGeo = new THREE.BoxGeometry(0.075, 0.095, 0.185);
+  const caliperGeo = new THREE.BoxGeometry(0.082, 0.118, 0.23);
   const lipGeo = new THREE.TorusGeometry(0.247, 0.024, 8, 32);
   lipGeo.rotateY(Math.PI / 2);
   for (const [z, front] of [[FRONT_Z, true], [REAR_Z, false]]) {
@@ -382,9 +383,9 @@ export function createCar(spec) {
       const spokes = addMesh(spin, S.spokeGeo, S.chrome, false, false);
       spokes.position.x = sx * 0.01;
 
-      // 固定不转的涂装色刹车卡钳，从轮辐间若隐若现
+      // 固定不转的高饱和橙色六活塞刹车卡钳，从深色拉丝轮辐间清晰可见
       const caliperMat = new THREE.MeshStandardMaterial({
-        color: spec.accent, roughness: 0.38, metalness: 0.3, emissive: spec.accent, emissiveIntensity: 0.12,
+        color: 0xff5a0a, roughness: 0.3, metalness: 0.46, emissive: 0xff4400, emissiveIntensity: 0.3, envMapIntensity: 1.1,
       });
       const caliper = addMesh(pivot, caliperGeo, caliperMat, false, false);
       caliper.position.set(sx * 0.105, 0.082, z > 0 ? -0.135 : 0.135);

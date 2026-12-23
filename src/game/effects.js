@@ -119,6 +119,9 @@ export class Effects {
     ];
     this.dustColors = [new THREE.Color('#e6a377'), new THREE.Color('#c98469'), new THREE.Color('#f2bf94')];
     this.sparkColors = [new THREE.Color('#ffb13b'), new THREE.Color('#ffe08a'), new THREE.Color('#ff7a2e'), new THREE.Color('#fff4c8')];
+    this.exhaustColors = [new THREE.Color('#8b8d99'), new THREE.Color('#b0a69f'), new THREE.Color('#6e737f')];
+    this.boostMistColors = [new THREE.Color('#38b9e8'), new THREE.Color('#7fe9ff'), new THREE.Color('#c7f7ff')];
+    this.sprayColors = [new THREE.Color('#728391'), new THREE.Color('#a4afb8'), new THREE.Color('#596c7c')];
     this.smokeAccumulator = 0;
   }
 
@@ -153,6 +156,35 @@ export class Effects {
       vx: vx * 0.25 + (Math.random() - 0.5) * 2.2, vy: 0.6 + Math.random() * 1.2,
       vz: vz * 0.25 + (Math.random() - 0.5) * 2.2,
       life: 0.6 + Math.random() * 0.6, size0: 0.35, size1: 2.2, alpha: 0.28, drag: 1.1, gravity: 0.25, color: c,
+    });
+  }
+
+  /** 排气尾流：普通工况为稀薄暖灰废气，氮气增压时转为电蓝冷焰雾。 */
+  emitExhaust(x, y, z, vx, vz, boosting = false) {
+    const pool = boosting ? this.boostMistColors : this.exhaustColors;
+    const c = pool[Math.floor(Math.random() * pool.length)];
+    this.smoke.spawn({
+      x: x + (Math.random() - 0.5) * 0.08, y: y + Math.random() * 0.05, z: z + (Math.random() - 0.5) * 0.08,
+      vx: vx * 0.2 + (Math.random() - 0.5) * (boosting ? 2.8 : 0.8),
+      vy: 0.16 + Math.random() * (boosting ? 0.95 : 0.35),
+      vz: vz * 0.2 + (Math.random() - 0.5) * (boosting ? 2.8 : 0.8),
+      life: boosting ? 0.28 + Math.random() * 0.36 : 0.36 + Math.random() * 0.42,
+      size0: boosting ? 0.16 + Math.random() * 0.14 : 0.12 + Math.random() * 0.1,
+      size1: boosting ? 1.2 + Math.random() * 1.0 : 0.72 + Math.random() * 0.65,
+      alpha: boosting ? 0.38 + Math.random() * 0.18 : 0.12 + Math.random() * 0.08,
+      drag: 2.2, gravity: boosting ? 1.1 : 0.22, color: c,
+    });
+  }
+
+  /** 湿路面高速轮胎卷起的水雾（冷灰蓝，低空拉长）。 */
+  emitSpray(x, y, z, vx, vz, amount = 1) {
+    const c = this.sprayColors[Math.floor(Math.random() * this.sprayColors.length)];
+    this.smoke.spawn({
+      x: x + (Math.random() - 0.5) * 0.26, y: y + Math.random() * 0.08, z: z + (Math.random() - 0.5) * 0.26,
+      vx: vx * 0.22 + (Math.random() - 0.5) * 1.4, vy: 0.22 + Math.random() * 0.7,
+      vz: vz * 0.22 + (Math.random() - 0.5) * 1.4,
+      life: 0.34 + Math.random() * 0.43, size0: 0.2 + Math.random() * 0.16, size1: (0.9 + Math.random() * 0.75) * amount,
+      alpha: 0.13 + Math.random() * 0.1, drag: 1.8, gravity: -0.32, color: c,
     });
   }
 

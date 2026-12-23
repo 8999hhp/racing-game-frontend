@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#070815" />
     <meta name="description" content="VESPER 暮星极速 — 在浏览器中驾驶超级跑车，飞驰于黄昏时分的赤霞湾环道。" />
     <title>VESPER · 暮星极速</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10' fill='%230a0c17'/%3E%3Cpath d='M8 10l11 27h6L14 10z' fill='%23d7ff3f'/%3E%3Cpath d='M23 10l11 27h6L29 10z' fill='%23fff4e6'/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10' fill='%230a0c17'/%3E%3Cpath d='M8 10l11 27h6L14 10z' fill='%2331e6ff'/%3E%3Cpath d='M23 10l11 27h6L29 10z' fill='%23fff4e6'/%3E%3C/svg%3E" />
   </head>
   <body>
     <div id="app" data-state="loading">
@@ -33,7 +33,7 @@
       <header id="topbar" class="topbar">
         <div class="brand" aria-label="VESPER Racing Division">
           <svg class="brand-mark" viewBox="0 0 46 34" aria-hidden="true">
-            <path d="M2 3h8.5L24 31h-8.5L2 3z" fill="#d7ff3f" />
+            <path d="M2 3h8.5L24 31h-8.5L2 3z" fill="#31e6ff" />
             <path d="M20 3h8.5L42 31h-8.5L20 3z" fill="#f7f3ea" />
           </svg>
           <div class="brand-text">
@@ -43,6 +43,7 @@
         </div>
         <div class="topbar-right">
           <span class="topbar-edition">SOLSTICE SERIES <i>·</i> 2026</span>
+          <button id="btn-quality" class="quality-btn" type="button" aria-label="切换渲染画质" title="渲染画质 · 点击切换（自动性能保护已开启）">CINEMATIC</button>
           <button id="btn-driver" class="driver-chip is-connecting" type="button" title="车手档案" aria-label="打开车手档案">
             <i class="driver-dot" aria-hidden="true"></i>
             <span id="driver-chip-name">连接中</span>
@@ -289,8 +290,8 @@
               <svg class="speedo-svg" viewBox="0 0 260 260" aria-hidden="true">
                 <defs>
                   <linearGradient id="speedGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-                    <stop offset="0%" stop-color="#d7ff3f" />
-                    <stop offset="58%" stop-color="#c1ff5a" />
+                    <stop offset="0%" stop-color="#31e6ff" />
+                    <stop offset="58%" stop-color="#8ff2ff" />
                     <stop offset="100%" stop-color="#ff8a4c" />
                   </linearGradient>
                   <filter id="speedGlow" x="-30%" y="-30%" width="160%" height="160%">

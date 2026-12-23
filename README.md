@@ -1,11 +1,11 @@
 # VESPER · 暮星极速 — 前端
 
-一款可以直接在浏览器里运行的 **3D 暮光海岸赛车游戏**，现已接入正式账号注册登录、全量云端存档、在线成绩提交与全球排行榜。Three.js + Vite 原生 ES Modules，所有车体、赛道、天空、广告牌、粒子和声浪均由代码程序化生成，**不依赖任何外部模型、贴图、字体或音频文件**。
+一款可以直接在浏览器里运行的 **3D 写实暮光海岸赛车游戏**，现已接入正式账号注册登录、全量云端存档、在线成绩提交与全球排行榜。Three.js + Vite 原生 ES Modules，所有车体、赛道、天空、广告牌、粒子和声浪均由代码程序化生成，**不依赖任何外部模型、贴图、字体或音频文件**。`feature/horizon-realistic-redesign` 分支带来 **NIGHTFALL** 次世代写实外观：低角度落日、体积积云、微湿镜面路面、程序化都市天际线与针叶林剪影、曜石黑/午夜蓝金属清漆宽体超跑，以及 Bloom / 景深 / 径向动态模糊 / 粒子尾流光学管线。
 
 - 前端仓库：本仓库（部署与推送时请使用你自己的仓库地址）
 - 后端仓库：配套的 `racing-game-backend`（Fastify + MySQL + Redis）
 
-![VESPER 主菜单](docs/screenshots/menu.jpg)
+![VESPER NIGHTFALL 主菜单](docs/screenshots/nightfall-menu.jpg)
 
 ## 立即运行
 
@@ -23,6 +23,17 @@ pnpm preview    # 预览构建结果 http://127.0.0.1:4173（同样代理 /api�
 - 未启动后端时，前端会自动进入 **离线模式**：右上角车手状态变为灰色，单机竞速和本地纪录完全可用；排行榜弹层会给出友好提示。
 - 后端可用时，首次打开会自动创建一个游客车手档案（JWT 保存在浏览器 `localStorage`），无需注册即可提交成绩并上榜；点击右上角车手徽章即可 **注册正式账号、登录已有账号或退出**。注册时当前游客原地升级，金币、战绩、个人最佳与偏好全部保留。
 - API 默认同源 `/api`。如需独立 API 域名，构建前设置 `VITE_API_BASE_URL=https://api.example.com/api`；本地可设置 `VITE_DEV_API_TARGET=http://127.0.0.1:3000`。
+
+## NIGHTFALL · 写实视觉改版
+
+- **暮色光影**：深靛蓝到暖橙的可控渐变天空、多层 fBm 体积积云、低角度暖色主光 + 冷青天光补光；远山改为低饱和暗部剪影，提升空气透视。
+- **湿路面**：`MeshPhysicalMaterial` 清漆层 + 程序化积水粗糙度贴图 `createWetRoughnessTexture()`；平滑积水区反射落日、天际线和车灯，粗糙区域保留颗粒沥青质感。
+- **金属清漆超跑**：宽体车身加宽至 1.96m、轮距加宽；三车均为真实深色金属漆（午夜蓝 / 曜石黑 / 钨钢蓝），`metalness 0.72 / roughness 0.20 / clearcoat 1.0 / clearcoatRoughness 0.026`，PMREM 黄昏环境反射；深色拉丝轮毂 + 高饱和橙色六活塞卡钳；暖白头灯、冷色日行灯与克制红色贯穿尾灯。
+- **场景纵深**：前景护栏/路肩/草地/扬尘，中景赛道与车流，远景三层暗色山脉、针叶林带、430–645m 都市天际线（暖窗、冷窗、天线与航空障碍灯）。
+- **动态粒子**：普通工况的稀薄排气尾雾、氮气加速的电蓝雾焰、高速时后轮卷起的冷灰蓝水雾、路肩暖色扬尘、漂移轮胎烟和碰撞火花。
+- **光学后处理 `src/game/postfx.js`**：`RenderPass → CinematicPass → UnrealBloomPass → OutputPass`。CinematicPass 读取真实深度纹理做 10-tap 景深（赛车保持锐利、护栏/远景渐虚），叠加 7-tap 径向速度模糊、冷暗部/暖高光调色、细颗粒与暗角；Bloom 只对高亮车灯和高光边缘生效。
+- **性能降级**：`CINEMATIC → HIGH → BALANCED → PERFORMANCE → OFF` 五档，逐级降低像素比、景深采样、Bloom/动态模糊。桌面默认自动选档；墙钟看门狗在滚动帧率持续低于约 45fps 时自动降档，直到直通渲染。顶栏画质按钮可手动循环切换；也可用 URL `?quality=cinematic|high|balanced|performance|off`、`?auto=0` 固定画质。
+- **暗色玻璃 UI**：深色烟熏磨砂玻璃、冰钢细描边、窄体 Bahnschrift 无衬线数字、低饱和象牙白正文；霓虹青用于计时/转速/数据，琥珀用于主操作/名次/金币。移除高饱和荧光绿、粗斜体与拟物斜切按钮，改为主按钮克制的琥珀细边玻璃样式 + 圆形箭头。
 
 ## 在线功能
 
@@ -75,7 +86,7 @@ pnpm preview    # 预览构建结果 http://127.0.0.1:4173（同样代理 /api�
 
 ## 功能清单
 
-- **3D 场景**：自定义 GLSL 天空穹顶（晚霞渐变、流动薄云、金色落日、暮星）、三层远山、程序化地形、约 1.03 km 的 Catmull-Rom 封闭赛道。
+- **3D 场景**：自定义 GLSL 天空穹顶（体积积云、橙紫暮色、低角度落日、暮星）、三层暗色远山、都市天际线、针叶林剪影、程序化地形、约 1.03 km 的 Catmull-Rom 封闭赛道。
 - **赛道细节**：沥青颗粒、路缘石、红白路肩、红白/深色护栏与金属顶轨、方格起跑线、发车格、发光龙门架与五联起跑灯、地面品牌漆面、LED 广告牌、棕榈树、岩石、灌木与实时阴影。
 - **金币与氮气拾取物**：沿赛车线摆放的旋转金币列（InstancedMesh 批量绘制 + 加法光晕 + 拾取升腾动画与金色火花）、悬浮旋转的青色 N₂O 补给罐（胶囊罐体、发光环、全息 N₂O 标牌、青蓝能量碎光）、每圈刷新、拾取音效、金币资产钱包、氮气 130% 过充与 HUD 即时反馈。
 - **三台座驾**：`STRATOS GT` 极光青均衡型、`SOLARIS R` 熔岩橙极速型、`NOCTIS RS` 暮霭紫操控型，独立物理参数与车库实时预览。
@@ -90,19 +101,13 @@ pnpm preview    # 预览构建结果 http://127.0.0.1:4173（同样代理 /api�
 
 ## 画面预览
 
-| 车库 · 实时换车 | 三圈竞速 |
+| 车库 · 午夜蓝金属漆与橙色卡钳 | 氮气冲刺 · 湿路反光与动态模糊 |
 | --- | --- |
-| ![车库](docs/screenshots/garage.jpg) | ![比赛](docs/screenshots/race.jpg) |
+| ![NIGHTFALL 车库](docs/screenshots/nightfall-garage.jpg) | ![NIGHTFALL 竞速](docs/screenshots/nightfall-race.jpg) |
 
-| 在线成绩提交 | 车手档案 |
+| 手机端主菜单 · 暗色磨砂玻璃 | 黄昏低角度暖光 · 远景都市 |
 | --- | --- |
-| ![在线结算](docs/screenshots/online-results.jpg) | ![车手档案](docs/screenshots/profile.jpg) |
-
-| 手机端触控驾驶 | 手机端主菜单 |
-| --- | --- |
-| ![手机端游戏画面](docs/screenshots/phone.jpg) | ![手机端主菜单](docs/screenshots/phone-menu.jpg) |
-
-![金币与氮气补给拾取](docs/screenshots/pickups.jpg)
+| ![NIGHTFALL 手机端菜单](docs/screenshots/nightfall-mobile.jpg) | ![NIGHTFALL 主菜单](docs/screenshots/nightfall-menu.jpg) |
 
 ## 技术栈与结构
 
@@ -124,6 +129,7 @@ frontend/
    ├─ online.css              在线车手徽章、排行榜、档案、提交状态条样式
    ├─ pickups.css             金币资产、拾取提示与氮气过充样式
    ├─ account.css             注册/登录表单、正式账号存档卡与同步档案样式
+   ├─ horizon.css             NIGHTFALL 视觉皮肤：窄体字、磨砂玻璃、青/琥珀数据色
    └─ game/
       ├─ config.js            车辆参数、AI 阵容、难度、发车格
       ├─ Game.js              主循环、物理、AI、碰撞、圈数、镜头、结算、本地存档
@@ -132,6 +138,7 @@ frontend/
       ├─ track.js             赛道采样、曲率、最近点投影、坐标系
       ├─ effects.js           轮胎烟、扬尘、碰撞火花 GPU 点精灵
       ├─ pickups.js           金币/氮气罐布局、动画、碰撞拾取与每圈刷新
+      ├─ postfx.js            HDR EffectComposer：真实深度景深、径向速度模糊、Bloom、自适应画质
       ├─ audio.js             纯 WebAudio 合成引擎声与音效
       └─ textures.js          Canvas 生成的沥青、环境贴图、广告牌、号码贴
 ```
@@ -161,7 +168,7 @@ frontend/
 ## 构建与部署
 
 ```bash
-pnpm build       # dist/index.html + dist/assets/*（JS gzip≈194KB，CSS gzip≈18KB）
+pnpm build       # dist/index.html + dist/assets/*（JS gzip≈204KB，CSS gzip≈23KB）
 ```
 
 `dist/` 为纯静态文件，可直接上传对象存储 + CDN 或由云主机 Nginx 托管。完整的两仓库上线步骤（MySQL/Redis 初始化、后端 systemd、Nginx HTTPS、自动部署/回滚/排障）见：
