@@ -122,6 +122,19 @@ export class Effects {
     this.exhaustColors = [new THREE.Color('#8b8d99'), new THREE.Color('#b0a69f'), new THREE.Color('#6e737f')];
     this.boostMistColors = [new THREE.Color('#38b9e8'), new THREE.Color('#7fe9ff'), new THREE.Color('#c7f7ff')];
     this.sprayColors = [new THREE.Color('#728391'), new THREE.Color('#a4afb8'), new THREE.Color('#596c7c')];
+    this.weatherMode = 'dusk';
+    this.dustPalettes = {
+      dusk: this.dustColors,
+      mist: ['#b7b6a3', '#98a59d', '#d2c8ad', '#8d9a94'].map((c) => new THREE.Color(c)),
+      rain: ['#839ab0', '#7189a3', '#9bb0c4'].map((c) => new THREE.Color(c)),
+      snow: ['#d9ecf8', '#b9d8ec', '#9cc6e0', '#edf8ff'].map((c) => new THREE.Color(c)),
+    };
+    this.sprayPalettes = {
+      dusk: this.sprayColors,
+      mist: ['#9ab0b1', '#bdcbca', '#7f9999', '#d0d6c9'].map((c) => new THREE.Color(c)),
+      rain: ['#6f9ec4', '#8bd1e8', '#b28bc8', '#e08fbf', '#5f82a8'].map((c) => new THREE.Color(c)),
+      snow: ['#bfe1f5', '#9bc9e3', '#d6efff', '#82b8d8', '#e7f6ff'].map((c) => new THREE.Color(c)),
+    };
     this.smokeAccumulator = 0;
   }
 
@@ -129,6 +142,14 @@ export class Effects {
     this.smoke.clear();
     this.sparks.clear();
     this.smokeAccumulator = 0;
+  }
+
+  /** Sync particle palettes with the selected environment preset. */
+  setWeatherTheme(mode) {
+    if (!this.dustPalettes[mode] || mode === this.weatherMode) return;
+    this.weatherMode = mode;
+    this.dustColors = this.dustPalettes[mode];
+    this.sprayColors = this.sprayPalettes[mode];
   }
 
   /** 后轮漂移/空转产生的轮胎烟。 */
@@ -179,12 +200,13 @@ export class Effects {
   /** 湿路面高速轮胎卷起的水雾（冷灰蓝，低空拉长）。 */
   emitSpray(x, y, z, vx, vz, amount = 1) {
     const c = this.sprayColors[Math.floor(Math.random() * this.sprayColors.length)];
+    const alphaScale = this.weatherMode === 'snow' ? 2.15 : this.weatherMode === 'rain' ? 1.3 : this.weatherMode === 'mist' ? 0.8 : 1;
     this.smoke.spawn({
       x: x + (Math.random() - 0.5) * 0.26, y: y + Math.random() * 0.08, z: z + (Math.random() - 0.5) * 0.26,
       vx: vx * 0.22 + (Math.random() - 0.5) * 1.4, vy: 0.22 + Math.random() * 0.7,
       vz: vz * 0.22 + (Math.random() - 0.5) * 1.4,
       life: 0.34 + Math.random() * 0.43, size0: 0.2 + Math.random() * 0.16, size1: (0.9 + Math.random() * 0.75) * amount,
-      alpha: 0.13 + Math.random() * 0.1, drag: 1.8, gravity: -0.32, color: c,
+      alpha: (0.13 + Math.random() * 0.1) * alphaScale, drag: 1.8, gravity: -0.32, color: c,
     });
   }
 

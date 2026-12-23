@@ -10,6 +10,7 @@ import { Effects } from './effects.js';
 import { RaceAudio } from './audio.js';
 import { PickupManager } from './pickups.js';
 import { CinematicPipeline } from './postfx.js';
+import { WeatherSystem } from './weather.js';
 
 const FIXED = 1 / 120;
 const SHOWROOM_S = 86;
@@ -74,6 +75,7 @@ export class Game {
     this.effects = new Effects(this.scene);
     this.pickups = new PickupManager(this.scene, this.track);
     this.postfx = new CinematicPipeline(this.renderer, this.scene, this.camera);
+    this.weather = new WeatherSystem(this.scene);
 
     this.camPos = new THREE.Vector3();
     this.camLook = new THREE.Vector3();
@@ -494,7 +496,8 @@ export class Game {
     if (this.state !== 'paused' && this.state !== 'menu') {
       this.pickups.update(dt, this.visualTime);
     }
-    this.env.update(this.camera, this.focus, this.visualTime);
+    this.env.update(this.camera, this.focus, this.visualTime, dt);
+    this.weather.update(dt, this.camera, this.env.getWeatherState());
     this.updateAudio(dt);
     this.renderFrame(dt);
     this.cb.onFrame?.(dt, this);
@@ -509,7 +512,15 @@ export class Game {
     const focusDistance = this.camera.position.distanceTo(this.focus);
     this.postfx.render(dt, {
       speedRatio: ratio, boosting: !!p.boosting && this.state === 'racing', state: this.state, focus: focusDistance,
+      exposure: this.env.getCurrentExposure(),
     });
+  }
+
+  /** 切换环境预设：天空、灯光、雾、路面、远景与天气粒子同步过渡。 */
+  setSceneTheme(id, { instant = false } = {}) {
+    const changed = this.env.setTheme(id, { instant });
+    if (changed && instant) this.weather.snap(this.env.getWeatherState(), this.camera);
+    return changed;
   }
 
   updateCountdown(dt) {
@@ -1141,6 +1152,8 @@ export class Game {
   updateEffects(dt) {
     const p = this.player;
     if (this.state !== 'racing') { this.effects.update(dt); return; }
+    this.effects.setWeatherTheme(this.env.getTargetScene());
+    const atmosphere = this.env.getWeatherState();
     const speed = Math.hypot(p.vx, p.vz);
     const fwdX = Math.sin(p.yaw), fwdZ = Math.cos(p.yaw);
     const rightX = -fwdZ, rightZ = fwdX;
@@ -1160,7 +1173,7 @@ export class Game {
     }
     // 压上路肩时的扬尘
     if (Math.abs(p.lateral) > ROAD_HALF - 0.1 && speed > 8) {
-      this.dustAccum = (this.dustAccum || 0) + dt * clamp(speed * 0.45, 0, 22);
+      this.dustAccum = (this.dustAccum || 0) + dt * clamp(speed * 0.45, 0, 22) * atmosphere.weatherDust;
       while (this.dustAccum >= 1) {
         this.dustAccum -= 1;
         const side = Math.sign(p.lateral);
@@ -1180,11 +1193,11 @@ export class Game {
     } else this.exhaustAccum = 0;
     // 微湿路面：高速时后轮卷起冷灰蓝水雾，与暖色扬尘形成冷暖层次
     if (speed > 13) {
-      this.sprayAccum = (this.sprayAccum || 0) + (speed - 11) * 0.38 * dt * (p.boosting ? 1.35 : 1);
+      this.sprayAccum = (this.sprayAccum || 0) + (speed - 11) * 0.38 * dt * (p.boosting ? 1.35 : 1) * atmosphere.weatherSpray;
       while (this.sprayAccum >= 1) {
         this.sprayAccum -= 1;
         const side = Math.random() < 0.5 ? -1 : 1;
-        this.effects.emitSpray(rearX + rightX * side * 0.86, 0.08, rearZ + rightZ * side * 0.86, p.vx, p.vz, p.boosting ? 1.22 : 1);
+        this.effects.emitSpray(rearX + rightX * side * 0.86, 0.08, rearZ + rightZ * side * 0.86, p.vx, p.vz, (p.boosting ? 1.22 : 1) * Math.min(1.45, atmosphere.weatherSpray));
       }
     } else this.sprayAccum = 0;
     this.effects.update(dt);

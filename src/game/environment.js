@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ROAD_HALF, KERB_WIDTH, WALL_LAT } from './config.js';
 import * as TX from './textures.js';
+import { SCENE_PRESETS, DEFAULT_SCENE } from './scenePresets.js';
 
 /** 视觉太阳方向（低垂的黄昏落日，位于起跑直道前方偏右）。 */
 export const SUN_DIR = new THREE.Vector3(0.23, 0.17, -1).normalize();
@@ -66,6 +67,10 @@ function createSky(scene) {
     uGlowColor: { value: new THREE.Color('#ff7338') },
     uSunCore: { value: new THREE.Color('#fff3c9') },
     uSunDir: { value: SUN_DIR.clone() },
+    uCloudLit: { value: new THREE.Color('#ff854a') },
+    uCloudShade: { value: new THREE.Color('#263555') },
+    uCloudAmount: { value: 0.74 },
+    uSunVisibility: { value: 1.0 },
     uTime: { value: 0 },
   };
   const material = new THREE.ShaderMaterial({
@@ -90,6 +95,10 @@ function createSky(scene) {
       uniform vec3 uGlowColor;
       uniform vec3 uSunCore;
       uniform vec3 uSunDir;
+      uniform vec3 uCloudLit;
+      uniform vec3 uCloudShade;
+      uniform float uCloudAmount;
+      uniform float uSunVisibility;
       uniform float uTime;
       varying vec3 vDir;
 
@@ -133,9 +142,9 @@ function createSky(scene) {
         float glowWide = pow(sunDot, 8.0);
         float glowMid = pow(sunDot, 90.0);
         float glowTight = pow(sunDot, 800.0);
-        col += uGlowColor * (glowWide * 0.42 + glowMid * 0.5 + glowTight * 0.86);
+        col += uGlowColor * (glowWide * 0.42 + glowMid * 0.5 + glowTight * 0.86) * uSunVisibility;
         float haze = pow(max(1.0 - abs(h) * 6.0, 0.0), 3.0);
-        col += uGlowColor * haze * pow(sunDot, 3.0) * 0.33;
+        col += uGlowColor * haze * pow(sunDot, 3.0) * 0.33 * uSunVisibility;
 
         // 体积感积云：暖色受光面、冷蓝紫云底，多层 fBm 模拟透光与厚度
         float az = atan(d.x, d.z) + uTime * 0.0016;
@@ -147,19 +156,18 @@ function createSky(scene) {
         float mask = smoothstep(0.008, 0.065, h) * (1.0 - smoothstep(0.19, 0.38, h));
         float cloud = smoothstep(0.47, 0.68, density) * mask;
         float thick = smoothstep(0.49, 0.76, cDetail * 0.62 + cBase * 0.42);
-        float silver = pow(sunDot, 5.0);
-        vec3 cloudShade = mix(uMidColor * 0.52, vec3(0.075, 0.105, 0.17), smoothstep(0.0, 0.22, h));
-        vec3 cloudLit = mix(vec3(1.0, 0.52, 0.29), vec3(0.94, 0.27, 0.16), smoothstep(0.02, 0.23, h));
-        vec3 cloudCol = mix(cloudShade, cloudLit, clamp(silver * 2.4 + (cDetail - 0.48) * 1.15, 0.0, 1.0));
-        cloudCol += uGlowColor * (pow(sunDot, 10.0) * 1.25 + silver * 0.25);
+        float silver = pow(sunDot, 5.0) * uSunVisibility;
+        vec3 cloudShade = uCloudShade * mix(0.78, 1.12, smoothstep(0.0, 0.22, h));
+        vec3 cloudCol = mix(cloudShade, uCloudLit, clamp(silver * 2.4 + (cDetail - 0.48) * 1.15, 0.0, 1.0));
+        cloudCol += uGlowColor * (pow(sunDot, 10.0) * 1.25 + silver * 0.25) * uSunVisibility;
         cloudCol *= mix(1.0, 0.64, thick * 0.7);
-        col = mix(col, cloudCol, cloud * 0.74);
+        col = mix(col, cloudCol, clamp(cloud * uCloudAmount, 0.0, 1.0));
 
         // 太阳圆盘（带柔和临边）
         float ang = acos(clamp(dot(d, sunDir), -1.0, 1.0));
         float disc = 1.0 - smoothstep(0.041, 0.046, ang);
         vec3 sunCol = mix(vec3(1.0, 0.36, 0.07), vec3(1.0, 0.72, 0.32), 1.0 - smoothstep(0.0, 0.055, ang));
-        col = mix(col, sunCol * 1.5, disc);
+        col = mix(col, sunCol * 1.5, disc * uSunVisibility);
 
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -193,7 +201,7 @@ function createSky(scene) {
   skyGroup.add(stars);
 
   scene.add(skyGroup);
-  return { group: skyGroup, uniforms };
+  return { group: skyGroup, uniforms, stars: starMat };
 }
 
 // ---------------------------------------------------------------------------
@@ -527,15 +535,18 @@ function createCitySkyline(scene) {
     mast.scale.y = 12;
     scene.add(mast);
   }
+  let beaconMat = null;
   if (beacons.length) {
     const geo = new THREE.BufferGeometry().setFromPoints(beacons);
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({
+    beaconMat = new THREE.PointsMaterial({
       map: TX.createGlowTexture(), color: 0xff6a32, size: 10, sizeAttenuation: true,
       transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false,
-    }));
+    });
+    const pts = new THREE.Points(geo, beaconMat);
     pts.name = 'skyline-beacons';
     scene.add(pts);
   }
+  return { material: mat, beacons: beaconMat };
 }
 
 function createConiferForest(scene, track, terrainHeightAt) {
@@ -584,6 +595,62 @@ function createConiferForest(scene, track, terrainHeightAt) {
   mesh.name = 'conifer-belt';
   mesh.frustumCulled = false;
   scene.add(mesh);
+  return mesh;
+}
+
+/** 雨夜都市额外霓虹灯牌：仅雨夜主题点亮，统一受主题过渡控制。 */
+function createNeonDistrict(scene, track) {
+  const group = new THREE.Group();
+  group.name = 'neon-district';
+  group.visible = false;
+  const colors = [0x21e8ff, 0xff2d9a, 0x9e68ff, 0xff833d];
+  const mats = colors.map((c) => new THREE.MeshBasicMaterial({
+    color: new THREE.Color(c).multiplyScalar(2.15), transparent: true, opacity: 0, depthWrite: false,
+    toneMapped: false, fog: false,
+  }));
+  const spots = [
+    { s: 22, side: 1, color: 0, w: 3.1, h: 2.7, kind: 0 }, { s: 58, side: -1, color: 1, w: 4.2, h: 1.9, kind: 1 },
+    { s: 108, side: 1, color: 0, w: 2.2, h: 3.8, kind: 0 }, { s: 168, side: -1, color: 2, w: 3.7, h: 2.3, kind: 0 },
+    { s: 238, side: 1, color: 1, w: 2.8, h: 3.4, kind: 1 }, { s: 312, side: 1, color: 0, w: 4.4, h: 2.0, kind: 0 },
+    { s: 390, side: -1, color: 3, w: 2.5, h: 3.0, kind: 0 }, { s: 468, side: 1, color: 2, w: 3.8, h: 2.2, kind: 1 },
+    { s: 548, side: -1, color: 0, w: 2.7, h: 3.5, kind: 0 }, { s: 632, side: 1, color: 1, w: 4.0, h: 2.0, kind: 0 },
+    { s: 720, side: -1, color: 2, w: 2.4, h: 3.6, kind: 1 }, { s: 808, side: 1, color: 0, w: 3.1, h: 2.6, kind: 0 },
+    { s: 892, side: -1, color: 3, w: 3.5, h: 2.2, kind: 0 }, { s: 958, side: 1, color: 1, w: 2.8, h: 3.2, kind: 0 },
+  ];
+  const target = new THREE.Vector3();
+  for (const spot of spots) {
+    const f = track.frameAt(spot.s, {});
+    const lat = spot.side * (WALL_LAT + 2.45);
+    const root = new THREE.Group();
+    root.position.set(f.x + f.rx * lat, 3.15 + spot.h * .18, f.z + f.rz * lat);
+    target.set(f.x, 2.5, f.z);
+    root.lookAt(target);
+    const mat = mats[spot.color];
+    const add = (w, h, d, x, y, z = 0, rz = 0) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z); m.rotation.z = rz; root.add(m); return m;
+    };
+    const w = spot.w, h = spot.h;
+    if (spot.kind === 0) {
+      add(.085, h, .085, -w / 2, 0); add(.085, h, .085, w / 2, 0);
+      add(w, .085, .085, 0, h / 2); add(w, .085, .085, 0, -h / 2);
+      add(w * .38, .075, .075, 0, 0, .03, spot.color === 1 ? -.62 : .62);
+    } else {
+      add(.11, h, .11, -w / 2, 0); add(.11, h * .66, .11, w / 2, -h * .16);
+      add(w, .095, .095, 0, h * .34); add(w * .72, .085, .085, 0, -h * .16);
+      for (let j = -1; j <= 1; j++) add(.075, h * .42, .075, j * w * .19, 0, .035);
+    }
+    group.add(root);
+  }
+  // small floating canopy bars above the start grid
+  for (let i = 0; i < 5; i++) {
+    const s = 12 + i * 24, f = track.frameAt(s, {}), lat = (i % 2 ? -1 : 1) * (WALL_LAT + 4.8);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1.6 + (i % 2) * .7, .08, .08), mats[(i + 1) % 3]);
+    m.position.set(f.x + f.rx * lat, 5.5 + (i % 3) * .55, f.z + f.rz * lat);
+    m.rotation.y = Math.atan2(f.tx, f.tz); group.add(m);
+  }
+  scene.add(group);
+  return { group, mats };
 }
 
 // ---------------------------------------------------------------------------
@@ -594,25 +661,31 @@ export function createEnvironment(scene, track, renderer) {
   scene.fog = new THREE.Fog(fogColor, 170, 1180);
 
   // —— 环境反射 ——
-  const envSource = TX.createEnvironmentTexture();
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envRT = pmrem.fromEquirectangular(envSource);
-  scene.environment = envRT.texture;
+  const environmentTargets = {};
+  for (const themeId of Object.keys(SCENE_PRESETS)) {
+    const envSource = TX.createEnvironmentTexture(themeId);
+    environmentTargets[themeId] = pmrem.fromEquirectangular(envSource).texture;
+    envSource.dispose();
+  }
+  scene.environment = environmentTargets[DEFAULT_SCENE];
   scene.environmentIntensity = 1.02;
-  envSource.dispose();
   pmrem.dispose();
 
   // —— 天空与远山 ——
   const sky = createSky(scene);
-  scene.add(createMountainRing({
+  const mountainRings = [
+    createMountainRing({
     radius: 1280, basePeak: 58, amplitude: 190, seed: 2.13, colors: ['#23233b', '#74484e'], sunCap: 92,
-  }));
-  scene.add(createMountainRing({
+    }),
+    createMountainRing({
     radius: 1000, basePeak: 34, amplitude: 132, seed: 5.77, colors: ['#14192c', '#483247'], sunCap: 60,
-  }));
-  scene.add(createMountainRing({
+    }),
+    createMountainRing({
     radius: 780, basePeak: 18, amplitude: 76, seed: 9.41, colors: ['#090e1c', '#252235'], sunCap: 38, bottomY: -35,
-  }));
+    }),
+  ];
+  for (const m of mountainRings) scene.add(m);
 
   // —— 灯光 ——
   const hemi = new THREE.HemisphereLight(0x7898c4, 0x2b1a19, 0.82);
@@ -660,12 +733,14 @@ export function createEnvironment(scene, track, renderer) {
   }
 
   // —— 地形网格 ——
+  let terrainGeo = null, terrainMat = null, terrainShade = null, terrainCount = 0;
   {
     const size = 2100, seg = 168;
     const geo = new THREE.PlaneGeometry(size, size, seg, seg);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     const count = pos.count;
+    terrainGeo = geo; terrainCount = count; terrainShade = new Float32Array(count * 2);
     const colors = new Float32Array(count * 3);
     const cLow = new THREE.Color('#101724');
     const cMid = new THREE.Color('#242638');
@@ -679,6 +754,7 @@ export function createEnvironment(scene, track, renderer) {
       pos.setY(i, h);
       const n = fbm(x * 0.03 + 4.1, z * 0.03 - 2.2, 3);
       const hn = clamp((h + 0.34) / 32, 0, 1);
+      terrainShade[i * 2] = hn; terrainShade[i * 2 + 1] = n;
       c.copy(cLow).lerp(cMid, smoothstep(0.0, 0.24, hn + (n - 0.5) * 0.1));
       c.lerp(cHigh, smoothstep(0.18, 0.62, hn + (n - 0.5) * 0.14));
       c.lerp(cWarm, smoothstep(0.56, 0.95, hn) * 0.55);
@@ -690,6 +766,7 @@ export function createEnvironment(scene, track, renderer) {
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: 0.86, metalness: 0.03, flatShading: false, envMapIntensity: 0.42,
     });
+    terrainMat = mat;
     const terrain = new THREE.Mesh(geo, mat);
     terrain.receiveShadow = true;
     terrain.name = 'terrain';
@@ -704,6 +781,7 @@ export function createEnvironment(scene, track, renderer) {
   const asphaltTex = TX.createAsphaltTexture();
   asphaltTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const wetRough = TX.createWetRoughnessTexture();
+  const snowRoad = TX.createSnowRoadTextures();
   const asphaltMat = new THREE.MeshPhysicalMaterial({
     map: asphaltTex, color: 0xd2dae4, roughnessMap: wetRough, roughness: 0.48, metalness: 0.24,
     clearcoat: 1.0, clearcoatRoughness: 0.105, envMapIntensity: 1.62, ior: 1.46,
@@ -791,6 +869,7 @@ export function createEnvironment(scene, track, renderer) {
   }
 
   // —— 护栏 ——
+  let guardBodyMat = null, guardRailMat = null;
   {
     const N = Math.round(track.length / 3.2);
     const segLen = track.length / N;
@@ -798,6 +877,7 @@ export function createEnvironment(scene, track, renderer) {
     const railGeo = new THREE.BoxGeometry(0.42, 0.08, segLen - 0.03);
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.12, envMapIntensity: 0.5 });
     const railMat = new THREE.MeshStandardMaterial({ color: 0xc7cce0, roughness: 0.26, metalness: 0.9, envMapIntensity: 1.25 });
+    guardBodyMat = bodyMat; guardRailMat = railMat;
     const bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, N * 2);
     const rails = new THREE.InstancedMesh(railGeo, railMat, N * 2);
     bodies.castShadow = true;
@@ -941,6 +1021,7 @@ export function createEnvironment(scene, track, renderer) {
 
   // —— 赞助商广告牌 ——
   const boardTexCache = [];
+  const boardMats = [];
   {
     const spots = [
       { s: 34, side: -1, tex: 0 }, { s: 74, side: 1, tex: 1 }, { s: 142, side: -1, tex: 2 },
@@ -967,10 +1048,9 @@ export function createEnvironment(scene, track, renderer) {
       const frame = new THREE.Mesh(new THREE.BoxGeometry(W + 0.16, H + 0.16, 0.16), frameMat);
       group.add(frame);
       if (!boardTexCache[spot.tex]) boardTexCache[spot.tex] = TX.createBoardTexture(spot.tex);
-      const face = new THREE.Mesh(
-        new THREE.PlaneGeometry(W, H),
-        new THREE.MeshBasicMaterial({ map: boardTexCache[spot.tex], color: 0x939ba4, toneMapped: true, fog: true }),
-      );
+      const faceMat = new THREE.MeshBasicMaterial({ map: boardTexCache[spot.tex], color: 0x939ba4, toneMapped: true, fog: true });
+      boardMats.push(faceMat);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), faceMat);
       face.position.z = 0.085;
       group.add(face);
       for (const lx of [-W * 0.36, W * 0.36]) {
@@ -981,9 +1061,11 @@ export function createEnvironment(scene, track, renderer) {
       scene.add(group);
     }
   }
+  const neonDistrict = createNeonDistrict(scene, track);
 
   // —— 棕榈树 ——
   const palmCount = [];
+  let palmLeafMat = null, palmTrunkMat = null;
   {
     const { trunk, leaf } = createPalmGeometries();
     const rnd = mulberry32(9321);
@@ -1021,6 +1103,7 @@ export function createEnvironment(scene, track, renderer) {
     const leafMat = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: 0.74, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.45,
     });
+    palmLeafMat = leafMat; palmTrunkMat = trunkMat;
     const trunks = new THREE.InstancedMesh(trunk, trunkMat, placements.length);
     const leaves = new THREE.InstancedMesh(leaf, leafMat, placements.length);
     const dummy = new THREE.Object3D();
@@ -1116,17 +1199,160 @@ export function createEnvironment(scene, track, renderer) {
   }
 
   // —— NIGHTFALL 远景：城市天际线 + 针叶林剪影（近景棕榈保留作海岸高光） ——
-  createCitySkyline(scene);
-  createConiferForest(scene, track, terrainHeightAt);
+  const city = createCitySkyline(scene);
+  const forest = createConiferForest(scene, track, terrainHeightAt);
+
+  // -------------------------------------------------------------------------
+  // ENVIRONMENT PRESET ENGINE · interpolate light/fog/road/UI-facing state
+  // -------------------------------------------------------------------------
+  const VECTOR_KEYS = new Set(['sunDir', 'fillDir']);
+  const NON_BLEND_KEYS = new Set(['roadMode', 'environmentKey', 'terrainKey', 'mountainFog']);
+  function makeRuntime(id) {
+    const p = SCENE_PRESETS[id] || SCENE_PRESETS[DEFAULT_SCENE];
+    const r = {};
+    for (const [k, v] of Object.entries(p.theme)) {
+      if (VECTOR_KEYS.has(k)) r[k] = new THREE.Vector3(v[0], v[1], v[2]).normalize();
+      else if (typeof v === 'string' && v.startsWith('#')) r[k] = new THREE.Color(v);
+      else r[k] = v;
+    }
+    return r;
+  }
+  function cloneRuntime(src) {
+    const r = {};
+    for (const [k, v] of Object.entries(src)) r[k] = (v && v.clone) ? v.clone() : v;
+    return r;
+  }
+  function blendRuntime(a, b, t) {
+    for (const k of Object.keys(b)) {
+      if (NON_BLEND_KEYS.has(k)) { runtime[k] = t >= .5 ? b[k] : a[k]; continue; }
+      if (b[k] && b[k].isColor) runtime[k].lerpColors(a[k], b[k], t);
+      else if (b[k] && b[k].isVector3) runtime[k].lerpVectors(a[k], b[k], t);
+      else if (typeof b[k] === 'number') runtime[k] = lerp(a[k], b[k], t);
+    }
+  }
+  function applyTerrainPalette(id) {
+    const pal = PALETTES[id] || PALETTES.dusk;
+    const cLow = new THREE.Color(pal[0]), cMid = new THREE.Color(pal[1]), cHigh = new THREE.Color(pal[2]), cWarm = new THREE.Color(pal[3]);
+    const c = new THREE.Color(), arr = terrainGeo.attributes.color.array;
+    for (let i = 0; i < terrainCount; i++) {
+      const hn = terrainShade[i * 2], n = terrainShade[i * 2 + 1];
+      c.copy(cLow).lerp(cMid, smoothstep(0, .24, hn + (n - .5) * .1));
+      c.lerp(cHigh, smoothstep(.18, .62, hn + (n - .5) * .14));
+      c.lerp(cWarm, smoothstep(.56, .95, hn) * .55);
+      arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b;
+    }
+    terrainGeo.attributes.color.needsUpdate = true;
+    terrainMat.envMapIntensity = id === 'rain' ? .72 : id === 'snow' ? .38 : .42;
+  }
+  function applyStaticTheme(id) {
+    const p = SCENE_PRESETS[id];
+    scene.environment = environmentTargets[p.theme.environmentKey] || environmentTargets.dusk;
+    applyTerrainPalette(id);
+    const snow = p.theme.roadMode === 'snow';
+    asphaltMat.map = snow ? snowRoad.map : asphaltTex;
+    asphaltMat.roughnessMap = snow ? snowRoad.roughness : wetRough;
+    asphaltMat.needsUpdate = true;
+    shoulderMat.color.set(snow ? '#aebdc9' : id === 'rain' ? '#131a28' : id === 'mist' ? '#33433f' : '#1c2625');
+    shoulderMat.roughness = snow ? .9 : id === 'rain' ? .48 : id === 'mist' ? .66 : .8;
+    shoulderMat.envMapIntensity = id === 'rain' ? .95 : .5;
+    for (const m of mountainRings) {
+      m.material.color.set(p.theme.mountainTint);
+      const fogOn = p.theme.mountainFog > .5;
+      if (m.material.fog !== fogOn) { m.material.fog = fogOn; m.material.needsUpdate = true; }
+      m.visible = id !== 'rain'; // night city owns the horizon
+    }
+    neonDistrict.group.visible = p.theme.neonOpacity > .005;
+  }
+
+  const PALETTES = {
+    dusk: ['#101724', '#242638', '#594044', '#a4674c'],
+    mist: ['#283d3c', '#405957', '#768d79', '#b9ad7e'],
+    rain: ['#050b14', '#0b1727', '#172337', '#302b45'],
+    snow: ['#657789', '#9cadbc', '#d4dee6', '#eef5fb'],
+  };
+  const runtimeFrom = makeRuntime(DEFAULT_SCENE);
+  const runtimeTo = makeRuntime(DEFAULT_SCENE);
+  const runtime = cloneRuntime(runtimeTo);
+  let targetScene = DEFAULT_SCENE;
+  let appliedScene = DEFAULT_SCENE;
+  let themeMix = 1;
+  const THEME_TRANSITION_SECONDS = 1.25;
+  const currentSunDir = SUN_LIGHT_DIR.clone();
+  const currentFillDir = FILL_LIGHT_DIR.clone();
+
+  function applyRuntimeTheme(r, targetId) {
+    const u = sky.uniforms;
+    u.uTopColor.value.copy(r.skyTop); u.uMidColor.value.copy(r.skyMid); u.uRoseColor.value.copy(r.skyRose);
+    u.uHorizonColor.value.copy(r.skyHorizon); u.uGroundColor.value.copy(r.skyGround); u.uGlowColor.value.copy(r.skyGlow);
+    u.uSunCore.value.copy(r.skySun); u.uSunDir.value.copy(r.sunDir).normalize();
+    u.uCloudLit.value.copy(r.cloudLit); u.uCloudShade.value.copy(r.cloudShade);
+    u.uCloudAmount.value = r.cloudAmount; u.uSunVisibility.value = r.sunVisibility;
+    sky.stars.opacity = r.starOpacity;
+    hemi.color.copy(r.hemiSky); hemi.groundColor.copy(r.hemiGround); hemi.intensity = r.hemiIntensity;
+    sunLight.color.copy(r.sunColor); sunLight.intensity = r.sunIntensity;
+    fillLight.color.copy(r.fillColor); fillLight.intensity = r.fillIntensity;
+    currentSunDir.copy(r.sunDir).normalize(); currentFillDir.copy(r.fillDir).normalize();
+    scene.fog.color.copy(r.fogColor); scene.fog.near = r.fogNear; scene.fog.far = r.fogFar;
+    scene.environmentIntensity = r.environmentIntensity;
+    asphaltMat.roughness = r.roadRoughness; asphaltMat.metalness = r.roadMetalness;
+    asphaltMat.clearcoat = r.roadClearcoat; asphaltMat.clearcoatRoughness = r.roadClearcoatRoughness;
+    asphaltMat.envMapIntensity = r.roadEnvMapIntensity; asphaltMat.color.copy(r.roadColor);
+    guardBodyMat.color.copy(r.guardTint); guardRailMat.color.copy(r.guardTint);
+    kerbMat.color.copy(r.kerbTint);
+    palmLeafMat.color.copy(r.vegetationTint); palmTrunkMat.color.set('#2a1d21').multiply(r.vegetationTint);
+    forest.material.color.copy(r.vegetationTint);
+    city.material.emissiveIntensity = r.cityEmission; city.material.color.copy(r.cityColor); city.material.emissive.copy(r.cityEmissiveColor);
+    for (const m of mountainRings) m.material.color.copy(r.mountainTint);
+    for (const bm of boardMats) { bm.color.copy(r.billboardTint).multiplyScalar(r.billboardBrightness); }
+    for (const nm of neonDistrict.mats) nm.opacity = r.neonOpacity * .92;
+    void targetId;
+  }
+
+  function setTheme(id, { instant = false } = {}) {
+    if (!SCENE_PRESETS[id]) return false;
+    if (id === targetScene && themeMix >= 1 && !instant) return true;
+    const snap = cloneRuntime(runtime);
+    Object.assign(runtimeFrom, snap); // runtimeFrom has the same keys as a fresh theme runtime
+    const next = makeRuntime(id);
+    Object.assign(runtimeTo, next);
+    // initialize newly introduced Color/Vector fields if any
+    for (const [k, v] of Object.entries(next)) if (runtimeFrom[k] === undefined) runtimeFrom[k] = (v && v.clone) ? v.clone() : v;
+    targetScene = id;
+    themeMix = instant ? 1 : 0;
+    if (instant) {
+      for (const [k, v] of Object.entries(next)) runtime[k] = (v && v.clone) ? v.clone() : v;
+      appliedScene = id;
+      applyStaticTheme(id);
+    }
+    applyRuntimeTheme(runtime, id);
+    return true;
+  }
+
+  function updateTheme(dt) {
+    if (themeMix >= 1) return;
+    themeMix = Math.min(1, themeMix + Math.max(0, dt) / THEME_TRANSITION_SECONDS);
+    const t = themeMix * themeMix * (3 - 2 * themeMix);
+    blendRuntime(runtimeFrom, runtimeTo, t);
+    applyRuntimeTheme(runtime, targetScene);
+    if (themeMix >= .5 && appliedScene !== targetScene) {
+      appliedScene = targetScene;
+      applyStaticTheme(appliedScene);
+    }
+  }
+
+  // initialize the default NIGHTFALL look
+  applyStaticTheme(DEFAULT_SCENE);
+  applyRuntimeTheme(runtime, DEFAULT_SCENE);
 
   // —— 每帧更新：天空跟随相机，太阳光跟随焦点保证阴影清晰 ——
-  function update(camera, focus, time) {
+  function update(camera, focus, time, dt = 0) {
+    updateTheme(dt);
     sky.group.position.copy(camera.position);
     sky.uniforms.uTime.value = time;
-    sunLight.position.copy(focus).addScaledVector(SUN_LIGHT_DIR, 190);
+    sunLight.position.copy(focus).addScaledVector(currentSunDir, 190);
     sunLight.target.position.copy(focus);
     sunLight.target.updateMatrixWorld();
-    fillLight.position.copy(focus).addScaledVector(FILL_LIGHT_DIR, 120);
+    fillLight.position.copy(focus).addScaledVector(currentFillDir, 120);
     fillLight.target.position.copy(focus);
     fillLight.target.updateMatrixWorld();
   }
@@ -1139,5 +1365,10 @@ export function createEnvironment(scene, track, renderer) {
     hemi,
     fillLight,
     palmCount,
+    setTheme,
+    getWeatherState: () => runtime,
+    getCurrentExposure: () => runtime.exposure,
+    getTargetScene: () => targetScene,
+    get isTransitioning() { return themeMix < 1; },
   };
 }

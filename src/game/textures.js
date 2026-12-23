@@ -115,13 +115,106 @@ export function createSmokeTexture() {
   }, false);
 }
 
+/** 雪地公路的积雪骨料与冰川蓝粗糙度贴图。 */
+export function createSnowRoadTextures() {
+  const size = 512;
+  let seed = 62109;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const map = makeCanvasTexture(size, size, (ctx) => {
+    const img = ctx.createImageData(size, size);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const u = x / size, v = y / size;
+      const track = Math.exp(-Math.pow((u - 0.25) / 0.075, 2)) + Math.exp(-Math.pow((u - 0.75) / 0.075, 2));
+      const grain = rnd() * 20 + Math.sin(v * 70 + Math.sin(u * 14) * 2.4) * 5;
+      const slush = Math.max(0, Math.sin(u * 24 + v * 9) * 0.5 + Math.sin(v * 39 - u * 17) * 0.3);
+      const base = 204 + grain - track * 19 - slush * 7;
+      const i = (y * size + x) * 4;
+      img.data[i] = Math.max(0, Math.min(255, base - 7));
+      img.data[i + 1] = Math.max(0, Math.min(255, base + 1));
+      img.data[i + 2] = Math.max(0, Math.min(255, base + 12));
+      img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    // translucent ice sheets and wind-packed snow bands
+    for (let i = 0; i < 34; i++) {
+      ctx.save();
+      ctx.translate(rnd() * size, rnd() * size); ctx.rotate((rnd() - 0.5) * 0.32);
+      const w = 24 + rnd() * 110, h = 4 + rnd() * 15;
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, w);
+      g.addColorStop(0, rnd() > 0.5 ? 'rgba(145,191,218,0.34)' : 'rgba(240,247,252,0.46)');
+      g.addColorStop(1, 'rgba(190,220,235,0)');
+      ctx.scale(1, h / w); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, w, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+  }, true);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 8;
+  const roughness = makeCanvasTexture(size, size, (ctx) => {
+    const img = ctx.createImageData(size, size);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const ice = Math.max(0, Math.sin(x / size * Math.PI * 6 + Math.sin(y / size * Math.PI * 4) * 1.3) * 0.5 + Math.sin(y / size * Math.PI * 11 + x / size * 7) * 0.32);
+      const g = Math.round((0.7 + rnd() * 0.26 - ice * 0.42) * 255);
+      const i = (y * size + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.max(20, Math.min(255, g)); img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }, false);
+  roughness.wrapS = roughness.wrapT = THREE.RepeatWrapping; roughness.anisotropy = 4;
+  return { map, roughness };
+}
+
+function paintThemedEnvironment(ctx, W, H, mode) {
+  ctx.globalCompositeOperation = 'source-over';
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  if (mode === 'mist') {
+    [['#3f5e70', 0], ['#73919d', .23], ['#9fb5b7', .39], ['#cfd1bf', .465], ['#f1e0b7', .495], ['#bfc7b6', .515], ['#7d9089', .59], ['#405658', .74], ['#172428', 1]].forEach(([c, o]) => sky.addColorStop(o, c));
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    let g = ctx.createRadialGradient(315, 247, 0, 315, 247, 280);
+    g.addColorStop(0, 'rgba(255,236,188,.58)'); g.addColorStop(.2, 'rgba(255,225,164,.25)'); g.addColorStop(1, 'rgba(255,222,170,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // wet, cool zenith fill and soft dawn rim
+    g = ctx.createRadialGradient(730, 90, 0, 730, 90, 360);
+    g.addColorStop(0, 'rgba(137,190,206,.3)'); g.addColorStop(1, 'rgba(137,190,206,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(190,207,205,.18)'; ctx.fillRect(0, H * .48, W, H * .15);
+  } else if (mode === 'rain') {
+    [['#01030a', 0], ['#050d1f', .24], ['#0b1832', .4], ['#211e3e', .47], ['#4b2c57', .495], ['#251c38', .512], ['#101329', .6], ['#060a17', .76], ['#010309', 1]].forEach(([c, o]) => sky.addColorStop(o, c));
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    // neon light pollution spill reflected in wet clearcoat
+    const neon = [['255,42,154', 150, 250, 250], ['18,231,255', 780, 240, 280], ['166,96,255', 485, 244, 210], ['255,131,57', 950, 255, 170]];
+    for (const [rgb, x, y, r] of neon) {
+      const gg = ctx.createRadialGradient(x, y, 0, x, y, r);
+      gg.addColorStop(0, `rgba(${rgb},.46)`); gg.addColorStop(.28, `rgba(${rgb},.2)`); gg.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = gg; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // vertical neon tubes and backlit towers around the horizon for crisp wet-road streaks
+    for (let i = 0; i < 46; i++) {
+      const x = (i * 97.3 + 37) % W, top = 190 + ((i * 31) % 65), len = 24 + ((i * 17) % 75);
+      const col = i % 3 === 0 ? '#ff3ba1' : i % 3 === 1 ? '#27e8ff' : '#9a75ff';
+      ctx.fillStyle = col; ctx.globalAlpha = .34 + (i % 5) * .055;
+      ctx.fillRect(x, top, i % 4 === 0 ? 8 : 3, len);
+    }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  } else {
+    [['#6e7f8d', 0], ['#94a4b0', .19], ['#afbcc5', .33], ['#cdd6db', .46], ['#e6ebed', .496], ['#cfd9de', .515], ['#a7b4be', .62], ['#778691', .78], ['#4f5d68', 1]].forEach(([c, o]) => sky.addColorStop(o, c));
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const [x, y, r, rgb] of [[300, 230, 340, '231,239,244'], [790, 120, 300, '207,228,241'], [560, 190, 250, '244,247,248']]) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(${rgb},.42)`); g.addColorStop(1, `rgba(${rgb},0)`); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+}
+
 /**
- * 环境反射用的黄昏全景图。PMREM 会把它模糊成柔和的环境照明，
- * 让清漆车漆上有暖色晚霞和冷色天光的漂亮高光。
+ * 环境反射用的全景图。PMREM 会把它模糊成柔和的环境照明，
+ * 让清漆车漆上有对应场景主色与互补色的高明度反射。
  */
-export function createEnvironmentTexture() {
+export function createEnvironmentTexture(themeId = 'dusk') {
   const W = 1024, H = 512;
   const tex = makeCanvasTexture(W, H, (ctx) => {
+    if (themeId !== 'dusk') { paintThemedEnvironment(ctx, W, H, themeId); return; }
     const sky = ctx.createLinearGradient(0, 0, 0, H);
     sky.addColorStop(0.0, '#030511');
     sky.addColorStop(0.2, '#0b132a');

@@ -35,6 +35,24 @@ pnpm preview    # 预览构建结果 http://127.0.0.1:4173（同样代理 /api�
 - **性能降级**：`CINEMATIC → HIGH → BALANCED → PERFORMANCE → OFF` 五档，逐级降低像素比、景深采样、Bloom/动态模糊。桌面默认自动选档；墙钟看门狗在滚动帧率持续低于约 45fps 时自动降档，直到直通渲染。顶栏画质按钮可手动循环切换；也可用 URL `?quality=cinematic|high|balanced|performance|off`、`?auto=0` 固定画质。
 - **暗色玻璃 UI**：深色烟熏磨砂玻璃、冰钢细描边、窄体 Bahnschrift 无衬线数字、低饱和象牙白正文；霓虹青用于计时/转速/数据，琥珀用于主操作/名次/金币。移除高饱和荧光绿、粗斜体与拟物斜切按钮，改为主按钮克制的琥珀细边玻璃样式 + 圆形箭头。
 
+## 可切换场景预设
+
+页面顶部固定一条半透明磨砂玻璃胶囊按钮组，当前场景以主题高亮色描边；点击后 1.25s 内插值灯光色/强度、太阳方向、天空渐变、云层、雾色与能见度、路面粗糙度/金属度/清漆/环境反射、地形配色、城市与霓虹亮度，同时交叉淡入能见度粒子。主菜单文案、时间、仪表弧形条、主操作色与金币/数据高亮色全部随场景切换；转场有短暂景深遮罩，主题选择写入浏览器本地设置。
+
+| 预设 | 光照与天空 | 路面与天气 | UI 高亮 |
+| --- | --- | --- | --- |
+| `dusk` 暮色海岸 | 低角度暖橙落日、体积积云、暖天光与冷补光 | 微湿清漆沥青、金色反射、海岸高楼华灯 | 霓虹青 + 琥珀 |
+| `mist` 晨雾山路 | 冷调青灰晨光、淡金薄日、低饱和远山与城市雾隐 | 露水微湿弱反射、青绿湿草、漂浮薄雾体积层 | 青灰 + 淡金 |
+| `rain` 雨夜都市 | 深蓝黑夜空、霓虹牌、冷月/品红轮廓光、高对比 | 镜面湿路反射、青/品红霓虹倒影、1300 条雨丝、加强水雾 | 霓虹青 + 品红 |
+| `snow` 雪境公路 | 灰白低云、阴天冷漫射、低能见度远景 | 程序化积雪/冰面材质、低反射、1750 片飘雪、冰蓝轮胎雪雾 | 冰蓝 + 雪白 |
+
+<table>
+<tr><td align="center"><b>晨雾山路 · MISTY PASS</b></td><td align="center"><b>雨夜都市 · NEON RAIN</b></td></tr>
+<tr><td><img src="docs/screenshots/nightfall-mist.jpg" alt="晨雾山路" /></td><td><img src="docs/screenshots/nightfall-rain.jpg" alt="雨夜都市" /></td></tr>
+<tr><td align="center"><b>雪境公路 · GLACIER RUN</b></td><td align="center"><b>暮色海岸 · GOLDEN COAST</b></td></tr>
+<tr><td><img src="docs/screenshots/nightfall-snow.jpg" alt="雪境公路" /></td><td><img src="docs/screenshots/nightfall-race.jpg" alt="暮色海岸" /></td></tr>
+</table>
+
 ## 在线功能
 
 | 入口 | 功能 |
@@ -101,9 +119,9 @@ pnpm preview    # 预览构建结果 http://127.0.0.1:4173（同样代理 /api�
 
 ## 画面预览
 
-| 车库 · 午夜蓝金属漆与橙色卡钳 | 氮气冲刺 · 湿路反光与动态模糊 |
+| 车库 · 午夜蓝金属漆与橙色卡钳 | 暮色海岸 · 顶部场景预设切换栏 |
 | --- | --- |
-| ![NIGHTFALL 车库](docs/screenshots/nightfall-garage.jpg) | ![NIGHTFALL 竞速](docs/screenshots/nightfall-race.jpg) |
+| ![NIGHTFALL 车库](docs/screenshots/nightfall-garage.jpg) | ![NIGHTFALL 主菜单](docs/screenshots/nightfall-menu.jpg) |
 
 | 手机端主菜单 · 暗色磨砂玻璃 | 黄昏低角度暖光 · 远景都市 |
 | --- | --- |
@@ -130,6 +148,7 @@ frontend/
    ├─ pickups.css             金币资产、拾取提示与氮气过充样式
    ├─ account.css             注册/登录表单、正式账号存档卡与同步档案样式
    ├─ horizon.css             NIGHTFALL 视觉皮肤：窄体字、磨砂玻璃、青/琥珀数据色
+   ├─ scenes.css              顶部场景磨砂玻璃切换栏、主题变量与转场遮罩
    └─ game/
       ├─ config.js            车辆参数、AI 阵容、难度、发车格
       ├─ Game.js              主循环、物理、AI、碰撞、圈数、镜头、结算、本地存档
@@ -139,6 +158,8 @@ frontend/
       ├─ effects.js           轮胎烟、扬尘、碰撞火花 GPU 点精灵
       ├─ pickups.js           金币/氮气罐布局、动画、碰撞拾取与每圈刷新
       ├─ postfx.js            HDR EffectComposer：真实深度景深、径向速度模糊、Bloom、自适应画质
+      ├─ scenePresets.js      dusk/mist/rain/snow 四套光照、天空、路面、天气与 UI 色彩数据
+      ├─ weather.js           世界空间雨丝、飘雪、体积薄雾与粒子权重交叉淡入
       ├─ audio.js             纯 WebAudio 合成引擎声与音效
       └─ textures.js          Canvas 生成的沥青、环境贴图、广告牌、号码贴
 ```
@@ -168,7 +189,7 @@ frontend/
 ## 构建与部署
 
 ```bash
-pnpm build       # dist/index.html + dist/assets/*（JS gzip≈204KB，CSS gzip≈23KB）
+pnpm build       # dist/index.html + dist/assets/*（JS gzip≈213KB，CSS gzip≈24KB）
 ```
 
 `dist/` 为纯静态文件，可直接上传对象存储 + CDN 或由云主机 Nginx 托管。完整的两仓库上线步骤（MySQL/Redis 初始化、后端 systemd、Nginx HTTPS、自动部署/回滚/排障）见：

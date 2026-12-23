@@ -255,11 +255,11 @@ export class CinematicPipeline {
     }
   }
 
-  render(dt, { speedRatio = 0, boosting = false, state = 'menu', focus = 8 } = {}) {
+  render(dt, { speedRatio = 0, boosting = false, state = 'menu', focus = 8, exposure: themeExposure = 1 } = {}) {
     this.monitor();
     const p = this.preset;
     // The grid faces the low sun, so gameplay exposure sits lower than the shaded hero shot.
-    const exposure = state === 'racing' || state === 'countdown' ? 0.84 : state === 'menu' ? 0.99 : 0.93;
+    const exposure = (state === 'racing' || state === 'countdown' ? 0.84 : state === 'menu' ? 0.99 : 0.93) * themeExposure;
     this.renderer.toneMappingExposure = exposure;
     if (!p) {
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;

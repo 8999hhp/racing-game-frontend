@@ -1,0 +1,85 @@
+/* ==========================================================================
+   VESPER · SCENE PRESETS — floating frosted-glass scene rail
+   Accent variables are updated by main.js when a preset changes.
+   ========================================================================== */
+.scene-switcher {
+  position: absolute; top: 76px; left: 50%; transform: translateX(-50%); z-index: 65;
+  display: flex; align-items: center; gap: 10px; padding: 5px 6px 5px 14px; border-radius: 999px;
+  border: 1px solid rgba(164, 204, 220, .17);
+  background: linear-gradient(160deg, rgba(15, 28, 40, .63), rgba(4, 11, 18, .54));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .065), 0 14px 36px rgba(0, 0, 0, .26);
+  backdrop-filter: blur(24px) saturate(1.2); -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  transition: opacity .35s ease, border-color .45s ease, box-shadow .45s ease, transform .35s ease;
+  pointer-events: auto;
+}
+.scene-switcher::before {
+  content: ""; position: absolute; left: 16px; top: -1px; width: 26px; height: 1px;
+  background: var(--amber); box-shadow: 0 0 10px rgba(var(--amber-rgb), .4); opacity: .85;
+}
+.scene-switcher-label { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; font-family: var(--din); font-size: 8.5px; font-weight: 500; letter-spacing: .22em; color: rgba(213, 228, 232, .47); }
+.scene-switcher-label small { font-family: var(--cn); font-size: 9px; letter-spacing: .12em; color: rgba(213, 228, 232, .38); }
+.scene-options { display: flex; align-items: center; gap: 2px; }
+.scene-btn {
+  position: relative; height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 13px;
+  border: none; border-radius: 999px; background: transparent; color: rgba(219, 230, 231, .52); cursor: pointer;
+  transition: background .28s, color .28s, box-shadow .28s; white-space: nowrap;
+}
+.scene-btn-dot { width: 5px; height: 5px; flex: none; border-radius: 50%; background: rgba(181, 208, 214, .36); transition: background .28s, box-shadow .28s; }
+.scene-btn-copy { display: flex; flex-direction: column; align-items: flex-start; line-height: 1; }
+.scene-btn-copy b { font-family: var(--cn); font-size: 12px; font-weight: 400; letter-spacing: .085em; color: inherit; }
+.scene-btn-copy small { margin-top: 3px; font-family: var(--din); font-size: 7px; font-weight: 400; letter-spacing: .17em; color: inherit; opacity: .45; }
+.scene-btn:hover { color: rgba(238, 242, 240, .9); background: rgba(178, 213, 223, .07); }
+.scene-btn:hover .scene-btn-dot { background: var(--lime); }
+.scene-btn.is-active {
+  color: var(--lime); background: rgba(var(--accent-rgb), .1);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .28), 0 0 20px rgba(var(--accent-rgb), .055);
+}
+.scene-btn.is-active .scene-btn-dot { background: var(--lime); box-shadow: 0 0 9px rgba(var(--accent-rgb), .75); }
+.scene-btn.is-active .scene-btn-copy b { font-weight: 500; }
+.scene-btn.is-active .scene-btn-copy small { opacity: .68; }
+.scene-switcher.is-switching .scene-btn { pointer-events: none; }
+#app[data-state="racing"] .scene-switcher,
+#app[data-state="countdown"] .scene-switcher,
+#app[data-state="finished"] .scene-switcher { opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(-6px); }
+
+/* scene change camera veil: fast to close, slower to reveal the new light */
+.scene-veil {
+  position: absolute; inset: 0; z-index: 115; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at 50% 46%, rgba(var(--accent-rgb), .08), rgba(2, 6, 11, .58) 76%);
+  backdrop-filter: blur(0) saturate(1) brightness(1); -webkit-backdrop-filter: blur(0) saturate(1) brightness(1);
+  transition: opacity .38s ease, backdrop-filter .42s ease, -webkit-backdrop-filter .42s ease;
+}
+.scene-veil.is-on {
+  opacity: 1; backdrop-filter: blur(6px) saturate(.78) brightness(.52); -webkit-backdrop-filter: blur(6px) saturate(.78) brightness(.52);
+  transition: opacity .24s ease-in, backdrop-filter .3s ease-in, -webkit-backdrop-filter .3s ease-in;
+}
+
+/* leave breathing room for the fixed scene rail */
+.menu { padding-top: clamp(136px, 15.4vh, 168px); }
+.garage { padding-top: clamp(128px, 14.2vh, 152px); }
+
+@media (max-width: 1100px) {
+  .scene-switcher-label { display: none; }
+  .scene-switcher { padding-left: 6px; }
+  .scene-btn { padding: 0 12px; }
+  .scene-btn-copy small { display: none; }
+  .scene-btn-copy b { font-size: 11.5px; }
+}
+@media (max-width: 760px) {
+  .scene-switcher { top: 66px; left: 14px; right: 14px; transform: none; padding: 4px 5px; border-radius: 13px; justify-content: center; backdrop-filter: blur(22px) saturate(1.15); -webkit-backdrop-filter: blur(22px) saturate(1.15); }
+  .scene-switcher::before { left: 16px; width: 20px; }
+  .scene-options { width: 100%; gap: 2px; }
+  .scene-btn { flex: 1; min-width: 0; height: 36px; justify-content: center; padding: 0 4px; gap: 5px; border-radius: 9px; }
+  .scene-btn-copy b { font-size: 11px; letter-spacing: .025em; }
+  .scene-btn-dot { width: 4px; height: 4px; }
+  #app[data-state="racing"] .scene-switcher,
+  #app[data-state="countdown"] .scene-switcher,
+  #app[data-state="finished"] .scene-switcher { transform: translateY(-6px); }
+  .menu { padding-top: 126px; }
+  .garage { padding-top: 126px; }
+}
+@media (max-width: 350px) {
+  .scene-switcher { left: 8px; right: 8px; }
+  .scene-btn { gap: 3px; padding: 0 2px; }
+  .scene-btn-copy b { font-size: 10px; }
+}

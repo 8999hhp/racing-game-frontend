@@ -3,8 +3,10 @@ import './online.css';
 import './pickups.css';
 import './account.css';
 import './horizon.css';
+import './scenes.css';
 import { Game, formatTime } from './game/Game.js';
 import { CAR_MODELS, DIFFICULTIES, TOTAL_LAPS, ROAD_HALF } from './game/config.js';
+import { SCENE_LIST, SCENE_PRESETS, DEFAULT_SCENE } from './game/scenePresets.js';
 import { api, ApiError } from './api.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -65,7 +67,8 @@ let authBusy = false;
 // ---------------------------------------------------------------------------
 // Saved settings
 // ---------------------------------------------------------------------------
-let saved = { car: 0, difficulty: 'pro', muted: false };
+let saved = { car: 0, difficulty: 'pro', muted: false, scene: DEFAULT_SCENE };
+let currentScene = DEFAULT_SCENE;
 try {
   const raw = localStorage.getItem(SETTINGS_KEY);
   if (raw) {
@@ -73,6 +76,7 @@ try {
     saved.car = Number.isInteger(data.car) && data.car >= 0 && data.car < CAR_MODELS.length ? data.car : 0;
     saved.difficulty = DIFFICULTIES[data.difficulty] ? data.difficulty : 'pro';
     saved.muted = !!data.muted;
+    saved.scene = SCENE_PRESETS[data.scene] ? data.scene : DEFAULT_SCENE;
   }
 } catch { /* ignore */ }
 
@@ -80,9 +84,90 @@ function saveSettings() {
   if (!game) return;
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-      car: game.selectedCar, difficulty: game.difficulty, muted: game.audio.muted,
+      car: game.selectedCar, difficulty: game.difficulty, muted: game.audio.muted, scene: currentScene,
     }));
   } catch { /* ignore */ }
+}
+
+// ---------------------------------------------------------------------------
+// Scene presets · top glass switcher + synchronised accents & weather
+// ---------------------------------------------------------------------------
+let sceneVeilTimer = null;
+function buildSceneSwitcher() {
+  const wrap = $('#scene-options');
+  if (!wrap) return;
+  wrap.innerHTML = SCENE_LIST.map((p) => `<button class="scene-btn" type="button" data-scene="${p.id}" aria-pressed="false" title="${p.name} · ${p.desc}">
+    <i class="scene-btn-dot" aria-hidden="true"></i>
+    <span class="scene-btn-copy"><b>${p.name}</b><small>${p.order} · ${p.en}</small></span>
+  </button>`).join('');
+  wrap.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-scene]');
+    if (!btn || !game) return;
+    game.audio.init();
+    game.audio.uiClick();
+    setScene(btn.dataset.scene);
+  });
+}
+
+function applySceneUI(id) {
+  const p = SCENE_PRESETS[id] || SCENE_PRESETS[DEFAULT_SCENE];
+  const root = document.documentElement;
+  root.style.setProperty('--lime', p.ui.primary);
+  root.style.setProperty('--cyan', p.ui.primary);
+  root.style.setProperty('--lime-soft', p.ui.primarySoft);
+  root.style.setProperty('--amber', p.ui.secondary);
+  root.style.setProperty('--coral', p.ui.secondarySoft);
+  root.style.setProperty('--accent-rgb', p.ui.primaryRgb);
+  root.style.setProperty('--amber-rgb', p.ui.secondaryRgb);
+  document.body.dataset.scene = p.id;
+  app.dataset.scene = p.id;
+  $$('.scene-btn').forEach((btn) => {
+    const on = btn.dataset.scene === p.id;
+    btn.classList.toggle('is-active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+  const brandPath = $('.brand-mark path');
+  if (brandPath) brandPath.style.fill = p.ui.primary;
+  const stops = $$('#speedGrad stop');
+  if (stops.length >= 3) {
+    stops[0].setAttribute('stop-color', p.ui.primary);
+    stops[1].setAttribute('stop-color', p.ui.primarySoft);
+    stops[2].setAttribute('stop-color', p.ui.secondary);
+  }
+  const subtitle = $('.hero-subtitle .cn'), series = $('.hero-subtitle .en'), lead = $('.hero-lead');
+  if (subtitle) subtitle.textContent = p.copy.subtitle;
+  if (series) series.textContent = p.copy.series;
+  if (lead) lead.innerHTML = p.copy.lead;
+  const time = $('#scene-time'), timeLabel = $('#scene-time-label'), timeEn = $('#scene-time-en');
+  if (time) time.textContent = p.copy.time;
+  if (timeLabel) timeLabel.firstChild.textContent = p.copy.timeLabel;
+  if (timeEn) timeEn.textContent = p.copy.timeEn;
+  document.title = `VESPER · ${p.name}`;
+  const meta = $('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', p.id === 'rain' ? '#050916' : p.id === 'snow' ? '#8d9da8' : p.id === 'mist' ? '#7c969f' : '#080d16');
+}
+
+function setScene(id, { instant = false } = {}) {
+  if (!game || !SCENE_PRESETS[id]) return false;
+  const previous = currentScene;
+  if (!game.setSceneTheme(id, { instant })) return false;
+  currentScene = id;
+  applySceneUI(id);
+  if (!instant) {
+    const veil = $('#scene-veil');
+    if (veil) {
+      veil.classList.add('is-on');
+      const sw = $('#scene-switcher');
+      sw?.classList.add('is-switching');
+      clearTimeout(sceneVeilTimer);
+      sceneVeilTimer = setTimeout(() => {
+        veil.classList.remove('is-on');
+        sw?.classList.remove('is-switching');
+      }, 620);
+    }
+    if (previous !== id) saveSettings();
+  } else saveSettings();
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -1453,6 +1538,10 @@ function boot() {
   game.difficulty = saved.difficulty;
   game.audio.muted = saved.muted;
   if (saved.car !== game.selectedCar) game.selectCar(saved.car);
+  currentScene = SCENE_PRESETS[saved.scene] ? saved.scene : DEFAULT_SCENE;
+  game.setSceneTheme(currentScene, { instant: true });
+  buildSceneSwitcher();
+  applySceneUI(currentScene);
   buildGarage();
   buildMapBase(game);
   wireEvents();

@@ -71,6 +71,13 @@
         </div>
       </header>
 
+      <!-- 场景预设切换：玻璃胶囊按钮组，固定在页面顶部 -->
+      <nav id="scene-switcher" class="scene-switcher" aria-label="场景预设">
+        <span class="scene-switcher-label">SCENE <small>场景</small></span>
+        <div id="scene-options" class="scene-options" role="group" aria-label="切换环境预设"></div>
+      </nav>
+      <div id="scene-veil" class="scene-veil" aria-hidden="true"></div>
+
       <!-- 主菜单 -->
       <main id="menu" class="screen menu" aria-label="主菜单">
         <div class="menu-glow" aria-hidden="true"></div>
@@ -120,7 +127,7 @@
             <div class="meta-divider"></div>
             <div class="meta-item"><b>1.03<small>KM</small></b><span>单圈<small>CIRCUIT</small></span></div>
             <div class="meta-divider"></div>
-            <div class="meta-item"><b>18:42</b><span>黄金时刻<small>GOLDEN HOUR</small></span></div>
+            <div class="meta-item"><b id="scene-time">18:42</b><span id="scene-time-label">黄金时刻<small id="scene-time-en">GOLDEN HOUR</small></span></div>
           </div>
         </div>
 
