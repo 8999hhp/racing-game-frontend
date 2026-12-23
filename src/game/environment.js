@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ROAD_HALF, KERB_WIDTH, WALL_LAT } from './config.js';
 import * as TX from './textures.js';
 import { SCENE_PRESETS, DEFAULT_SCENE } from './scenePresets.js';
+import { createWorldExtras } from './worldExtras.js';
 
 /** 视觉太阳方向（低垂的黄昏落日，位于起跑直道前方偏右）。 */
 export const SUN_DIR = new THREE.Vector3(0.23, 0.17, -1).normalize();
@@ -546,7 +547,7 @@ function createCitySkyline(scene) {
     pts.name = 'skyline-beacons';
     scene.add(pts);
   }
-  return { material: mat, beacons: beaconMat };
+  return { material: mat, beacons: beaconMat, buildings };
 }
 
 function createConiferForest(scene, track, terrainHeightAt) {
@@ -664,7 +665,7 @@ export function createEnvironment(scene, track, renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const environmentTargets = {};
   for (const themeId of Object.keys(SCENE_PRESETS)) {
-    const envSource = TX.createEnvironmentTexture(themeId);
+    const envSource = TX.createEnvironmentTexture(SCENE_PRESETS[themeId].theme.environmentKey || themeId);
     environmentTargets[themeId] = pmrem.fromEquirectangular(envSource).texture;
     envSource.dispose();
   }
@@ -1066,6 +1067,7 @@ export function createEnvironment(scene, track, renderer) {
   // —— 棕榈树 ——
   const palmCount = [];
   let palmLeafMat = null, palmTrunkMat = null;
+  let palmTrunks = null, palmLeaves = null;
   {
     const { trunk, leaf } = createPalmGeometries();
     const rnd = mulberry32(9321);
@@ -1106,6 +1108,7 @@ export function createEnvironment(scene, track, renderer) {
     palmLeafMat = leafMat; palmTrunkMat = trunkMat;
     const trunks = new THREE.InstancedMesh(trunk, trunkMat, placements.length);
     const leaves = new THREE.InstancedMesh(leaf, leafMat, placements.length);
+    palmTrunks = trunks; palmLeaves = leaves;
     const dummy = new THREE.Object3D();
     placements.forEach((p, i) => {
       dummy.position.set(p.x, p.y, p.z);
@@ -1201,6 +1204,7 @@ export function createEnvironment(scene, track, renderer) {
   // —— NIGHTFALL 远景：城市天际线 + 针叶林剪影（近景棕榈保留作海岸高光） ——
   const city = createCitySkyline(scene);
   const forest = createConiferForest(scene, track, terrainHeightAt);
+  const extras = createWorldExtras(scene, track, terrainHeightAt);
 
   // -------------------------------------------------------------------------
   // ENVIRONMENT PRESET ENGINE · interpolate light/fog/road/UI-facing state
@@ -1259,9 +1263,17 @@ export function createEnvironment(scene, track, renderer) {
       m.material.color.set(p.theme.mountainTint);
       const fogOn = p.theme.mountainFog > .5;
       if (m.material.fog !== fogOn) { m.material.fog = fogOn; m.material.needsUpdate = true; }
-      m.visible = id !== 'rain'; // night city owns the horizon
+      m.visible = id !== 'rain' && id !== 'volcano'; // city/volcano own the horizon
     }
     neonDistrict.group.visible = p.theme.neonOpacity > .005;
+    extras.city.blocks.visible = id === 'rain';
+    extras.city.streetGroup.visible = id === 'rain';
+    extras.city.zebraGroup.visible = id === 'rain';
+    extras.sakura.visible = id === 'mist';
+    extras.volcano.visible = id === 'volcano';
+    city.buildings.visible = id !== 'volcano';
+    extras.cloudSea.visible = id === 'snow';
+    if (palmTrunks && palmLeaves) palmTrunks.visible = palmLeaves.visible = id !== 'mist';
   }
 
   const PALETTES = {
@@ -1269,6 +1281,7 @@ export function createEnvironment(scene, track, renderer) {
     mist: ['#283d3c', '#405957', '#768d79', '#b9ad7e'],
     rain: ['#050b14', '#0b1727', '#172337', '#302b45'],
     snow: ['#657789', '#9cadbc', '#d4dee6', '#eef5fb'],
+    volcano: ['#221a1c', '#42312e', '#775b46', '#b68d62'],
   };
   const runtimeFrom = makeRuntime(DEFAULT_SCENE);
   const runtimeTo = makeRuntime(DEFAULT_SCENE);
@@ -1300,11 +1313,13 @@ export function createEnvironment(scene, track, renderer) {
     guardBodyMat.color.copy(r.guardTint); guardRailMat.color.copy(r.guardTint);
     kerbMat.color.copy(r.kerbTint);
     palmLeafMat.color.copy(r.vegetationTint); palmTrunkMat.color.set('#2a1d21').multiply(r.vegetationTint);
-    forest.material.color.copy(r.vegetationTint);
+    if (targetId === 'mist') forest.material.color.set('#d7e5df'); else forest.material.color.copy(r.vegetationTint);
     city.material.emissiveIntensity = r.cityEmission; city.material.color.copy(r.cityColor); city.material.emissive.copy(r.cityEmissiveColor);
     for (const m of mountainRings) m.material.color.copy(r.mountainTint);
     for (const bm of boardMats) { bm.color.copy(r.billboardTint).multiplyScalar(r.billboardBrightness); }
     for (const nm of neonDistrict.mats) nm.opacity = r.neonOpacity * .92;
+    extras.cloudSeaMat.opacity = (r.cloudSea || 0) * .42;
+    extras.city.cityMat.emissiveIntensity = targetId === 'rain' ? 1.35 : 0;
     void targetId;
   }
 
@@ -1355,6 +1370,7 @@ export function createEnvironment(scene, track, renderer) {
     fillLight.position.copy(focus).addScaledVector(currentFillDir, 120);
     fillLight.target.position.copy(focus);
     fillLight.target.updateMatrixWorld();
+    if (extras.cloudSea.visible) extras.cloudSea.rotation.y += dt * .006;
   }
 
   return {

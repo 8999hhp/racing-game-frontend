@@ -520,6 +520,16 @@ export class Game {
   setSceneTheme(id, { instant = false } = {}) {
     const changed = this.env.setTheme(id, { instant });
     if (changed && instant) this.weather.snap(this.env.getWeatherState(), this.camera);
+    if (changed) {
+      // rain coats the clearcoat in a thin water film; snow adds cool pearl diffusion
+      for (const car of [this.playerCar, ...this.ais.map((a) => a.vis)]) {
+        const m = car?.paintMat;
+        if (!m) continue;
+        m.clearcoatRoughness = id === 'rain' ? 0.012 : id === 'snow' ? 0.052 : 0.028;
+        m.roughness = id === 'rain' ? 0.145 : id === 'snow' ? 0.235 : 0.2;
+        m.needsUpdate = true;
+      }
+    }
     return changed;
   }
 
@@ -1257,8 +1267,9 @@ export class Game {
     const ratio = clamp(speed / p.cfg.physics.maxSpeed, 0, 1.3);
     const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
     const rx = -fz, rz = fx;
-    const dist = 6.95 + ratio * 1.05 + (p.boosting ? 0.5 : 0);
-    const height = 2.86 + ratio * 0.34 + (p.boosting ? -0.06 : 0);
+    // Low, wide chase camera: close to the rear diffuser, looking through the wing.
+    const dist = 5.35 + ratio * 0.72 + (p.boosting ? 0.38 : 0);
+    const height = 1.6 + ratio * 0.22 + (p.boosting ? -0.05 : 0);
     outPos.set(
       p.x - fx * dist + rx * (p.steer * -0.22),
       CAR_Y + height,
@@ -1266,7 +1277,7 @@ export class Game {
     );
     outLook.set(
       p.x + fx * (4.0 + ratio * 2.8) + rx * (p.steer * 0.42),
-      CAR_Y + 1.02,
+      CAR_Y + 0.83,
       p.z + fz * (4.0 + ratio * 2.8) + rz * (p.steer * 0.42),
     );
   }
@@ -1306,8 +1317,10 @@ export class Game {
     this._lookShaken.x += Math.sin(t * 91.7) * shake * 0.16;
     this._lookShaken.y += Math.cos(t * 77.9) * shake * 0.13;
     this.camera.lookAt(this._lookShaken);
-    let targetFov = 61 + ratio * 12 + (p.boosting ? 5.5 : 0);
-    if (this.state === 'countdown') targetFov = 57;
+    // subtle chassis-coupled camera roll in corners and under boost
+    this.camera.rotateZ((p.roll || 0) * 0.4 + (p.steer || 0) * ratio * 0.017);
+    let targetFov = 64 + ratio * 13.5 + (p.boosting ? 6 : 0);
+    if (this.state === 'countdown') targetFov = 59;
     this.camera.fov = damp(this.camera.fov, targetFov, snap ? 1000 : 4.2, dt || 1);
     this.camera.updateProjectionMatrix();
     this.focus.set(p.x, 0.25, p.z);

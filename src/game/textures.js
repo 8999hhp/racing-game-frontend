@@ -52,6 +52,22 @@ export function createAsphaltTexture() {
   return tex;
 }
 
+/** 2×2 斜纹碳纤维编织纹理，用于前唇、侧裙、扩散器与大尾翼。 */
+export function createCarbonTexture() {
+  const tex = makeCanvasTexture(64, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#14171d'; ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) {
+      const phase = ((x / 8 + y / 8) % 4);
+      const g = ctx.createLinearGradient(x, y, x + 8, y + 8);
+      if (phase < 2) { g.addColorStop(0, '#515965'); g.addColorStop(.48, '#292e37'); g.addColorStop(1, '#111419'); }
+      else { g.addColorStop(0, '#1a1e25'); g.addColorStop(.5, '#3d444f'); g.addColorStop(1, '#737b86'); }
+      ctx.fillStyle = g; ctx.fillRect(x + 1, y + 1, 7, 7);
+    }
+  }, true);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(7, 7); tex.anisotropy = 8;
+  return tex;
+}
+
 /**
  * 微湿路面的粗糙度分布：大面积半湿沥青 + 不规则积水斑块。
  * 暗部（低粗糙度）会出现清晰天空倒影，高粗糙度区域保留轮胎抓地感。

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createGlowTexture, createNumberTexture } from './textures.js';
+import { createGlowTexture, createNumberTexture, createCarbonTexture } from './textures.js';
 
 /**
  * VESPER 超级跑车（本地坐标：车头 +Z，左侧 +X，向上 +Y）。
@@ -107,7 +107,7 @@ function getShared() {
     roof: roofSpineGeometry(),
     glowTex: createGlowTexture(),
     rubber: new THREE.MeshStandardMaterial({ color: 0x0b0c12, roughness: 0.9, metalness: 0.02 }),
-    carbon: new THREE.MeshStandardMaterial({ color: 0x0b0d12, roughness: 0.36, metalness: 0.42, envMapIntensity: 1.05 }),
+    carbon: new THREE.MeshStandardMaterial({ map: createCarbonTexture(), color: 0xa4adba, roughness: 0.32, metalness: 0.38, envMapIntensity: 1.18 }),
     glass: new THREE.MeshPhysicalMaterial({
       color: 0x050a11, roughness: 0.045, metalness: 0.5, clearcoat: 1, clearcoatRoughness: 0.03,
       envMapIntensity: 2.05, ior: 1.48,
@@ -180,6 +180,16 @@ export function createCar(spec) {
   bodyMesh.name = 'body';
   addMesh(body, S.canopy, S.glass, true, false).name = 'canopy';
   addMesh(body, S.roof, paintMat, true, false).name = 'roof-spine';
+  // 外扩轮拱：半环形喷漆轮眉与宽体车身齐平，包住薄胎和大尺寸锻造轮毂
+  {
+    const flareGeo = new THREE.TorusGeometry(0.5, 0.076, 12, 30, Math.PI);
+    for (const z of [FRONT_Z, REAR_Z]) for (const sx of [-1, 1]) {
+      const flare = addMesh(body, flareGeo, paintMat, true, true);
+      flare.rotation.y = Math.PI / 2;
+      flare.position.set(sx * 0.992, WHEEL_RADIUS, z);
+      flare.scale.set(1, 1.02, 1.08);
+    }
+  }
 
   // 轮拱内衬：堵住贯穿的通道，并形成深色轮舱
   for (const z of [FRONT_Z, REAR_Z]) {
